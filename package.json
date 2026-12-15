@@ -1,6 +1,6 @@
 {
   "name": "otdo",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "OTDO - Simple Todo & Note App",
   "author": "Oktay Kocer <oktaykocer@outlook.com>",
   "main": "electron/main.js",
@@ -8,7 +8,7 @@
   "scripts": {
     "postinstall": "node scripts/fix-electron-name.js",
     "fix:electron-name": "node scripts/fix-electron-name.js",
-    "dev": "node scripts/fix-electron-name.js && concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "dev": "node scripts/fix-electron-name.js && concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "icons:mac": "bash scripts/generate-mac-icon.sh",
     "build": "vite build && electron-builder",
     "build:mac": "vite build && electron-builder --mac",

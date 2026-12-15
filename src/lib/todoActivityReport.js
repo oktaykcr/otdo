@@ -4,6 +4,8 @@ import {
   endOfDay,
   startOfMonth,
   endOfMonth,
+  startOfYear,
+  endOfYear,
   parseISO,
   isValid,
 } from 'date-fns'
@@ -40,6 +42,9 @@ export function getTodoCreatedAt(todo) {
 
 export function getReportRange(period, anchorDate = new Date()) {
   const anchor = anchorDate instanceof Date ? anchorDate : new Date(anchorDate)
+  if (period === 'year') {
+    return { start: startOfYear(anchor), end: endOfYear(anchor), period: 'year' }
+  }
   if (period === 'month') {
     return {
       start: startOfMonth(anchor),

@@ -20,10 +20,19 @@ import { titleForLevel } from '../../lib/gamification'
 import DashboardActivityReport from './DashboardActivityReport'
 import DashboardGamification from './DashboardGamification'
 import DashboardAccordion from './DashboardAccordion'
+import DashboardMerge from './DashboardMerge'
 
-function StatCard({ icon: Icon, label, value, hint, accent = 'text-accent', iconBg = 'bg-accent/15' }) {
+function StatCard({ icon: Icon, label, value, hint, accent = 'text-accent', iconBg = 'bg-accent/15', to }) {
+  const navigate = useNavigate()
+  const Tag = to ? 'button' : 'div'
   return (
-    <div className="rounded-xl border border-border bg-surface2/40 flex items-start gap-3 min-w-0 p-3.5">
+    <Tag
+      type={to ? 'button' : undefined}
+      onClick={to ? () => navigate(to) : undefined}
+      className={`rounded-xl border border-border bg-surface2/40 flex items-start gap-3 min-w-0 p-3.5 text-left ${
+        to ? 'hover:bg-surface2 hover:border-accent/40 transition-colors cursor-pointer' : ''
+      }`}
+    >
       <div className={`w-9 h-9 ${iconBg} rounded-lg flex items-center justify-center flex-none`}>
         <Icon size={16} className={accent} />
       </div>
@@ -32,7 +41,7 @@ function StatCard({ icon: Icon, label, value, hint, accent = 'text-accent', icon
         <p className="text-headline-lg text-text tabular-nums mt-0.5 leading-none">{value}</p>
         {hint && <p className="text-label text-text-faint mt-1.5 truncate">{hint}</p>}
       </div>
-    </div>
+    </Tag>
   )
 }
 
@@ -156,6 +165,7 @@ export default function DashboardPage() {
               <StatCard
                 icon={ListTodo}
                 label="Todos"
+                to="/todos/open"
                 value={stats.todos.total}
                 hint={`${stats.todos.pending} pending · ${stats.todos.inProgress} active`}
               />
@@ -187,12 +197,14 @@ export default function DashboardPage() {
                 <StatCard
                   icon={CalendarClock}
                   label="Due today"
+                to="/todos/dueToday"
                   value={stats.todos.dueToday}
                   hint="Open todos with due date today"
                 />
                 <StatCard
                   icon={AlertTriangle}
                   label="Overdue"
+                to="/todos/overdue"
                   value={stats.todos.overdue}
                   hint="Past due, not done"
                   accent="text-tag-important"
@@ -201,12 +213,14 @@ export default function DashboardPage() {
                 <StatCard
                   icon={Clock}
                   label="With deadline"
+                to="/todos/withDueDate"
                   value={stats.todos.withDueDate}
                   hint="Active todos that have a due date"
                 />
                 <StatCard
                   icon={Flag}
                   label="High priority"
+                to="/todos/highPriority"
                   value={stats.todos.highPriority}
                   hint="Open high-priority todos"
                   accent="text-priority-high"
@@ -287,9 +301,17 @@ export default function DashboardPage() {
           <DashboardAccordion
             id="activity"
             title="Activity report"
-            summary="Daily and monthly todo activity"
+            summary="Daily, monthly and yearly todo activity · yearly export"
           >
             <DashboardActivityReport todos={todos} />
+          </DashboardAccordion>
+
+          <DashboardAccordion
+            id="merge"
+            title="Merge todos"
+            summary="Day notes · all notes · selected notes into one note"
+          >
+            <DashboardMerge />
           </DashboardAccordion>
         </div>
       </div>

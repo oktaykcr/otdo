@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import QuickAddWindow from './components/quick/QuickAddWindow.jsx'
 
 const report = (m) => window.api?.log?.error(m)
 window.addEventListener('error', (e) => report(e.error?.stack || e.message))
@@ -14,6 +15,6 @@ console.error = (...args) => {
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    {window.location.hash.startsWith('#/quick') ? <QuickAddWindow /> : <App />}
   </StrictMode>,
 )

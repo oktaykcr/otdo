@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { format, isPast, isToday } from 'date-fns'
-import { ChevronDown, ChevronUp, Trash2, Calendar, X, Flag, CalendarDays, Bell } from 'lucide-react'
+import { ChevronDown, ChevronUp, Trash2, Calendar, X, Flag, CalendarDays, Bell, ArrowRightLeft } from 'lucide-react'
 import useTodoStore from '../../../store/todoStore'
+import useNoteStore from '../../../store/noteStore'
+import NotePickerModal from '../../notes/NotePickerModal'
 import { TODO_STATUS, STATUS_OPTIONS, TODO_PRIORITY, toDateTimeLocalValue, fromDateTimeLocalValue } from '../../../lib/todoStatus'
 import { isLongTodoTitle } from '../../../lib/todoTitle'
 import ReminderForm from '../../todos/ReminderForm'
@@ -80,6 +82,9 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
   const addTodo    = useTodoStore(s => s.addTodo)
   const updateTodo = useTodoStore(s => s.updateTodo)
   const deleteTodo = useTodoStore(s => s.deleteTodo)
+  const moveTodoToNote = useNoteStore(s => s.moveTodoToNote)
+  const activeNoteId = useNoteStore(s => s.activeNoteId)
+  const [moveOpen, setMoveOpen] = useState(false)
 
   const [expanded, setExpanded] = useState(false)
   const [titleFocused, setTitleFocused] = useState(false)
@@ -233,6 +238,14 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
   const handleDelete = async () => {
     if (block.todoId) await deleteTodo(block.todoId)
     onDelete()
+  }
+
+  // Append to the target first, then drop this block without deleting the todo itself.
+  const handleMove = async (note) => {
+    setMoveOpen(false)
+    const id = await resolveTodoId(block.content)
+    const result = await moveTodoToNote(id, block.content.trim() || 'Untitled', note.id)
+    if (result?.ok) onDelete()
   }
 
   const updateReminder = async (reminder) => {
@@ -457,7 +470,15 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
             />
           </DetailGroup>
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => setMoveOpen(true)}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px]
+                         text-text-muted hover:text-accent hover:bg-accent/10 transition-colors"
+            >
+              <ArrowRightLeft size={11} className="text-text-muted" strokeWidth={1.75} /> Move to note
+            </button>
             <button
               type="button"
               onClick={handleDelete}
@@ -469,6 +490,13 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
           </div>
         </div>
       )}
+      <NotePickerModal
+        open={moveOpen}
+        onClose={() => setMoveOpen(false)}
+        onPick={handleMove}
+        title="Move todo to note"
+        excludeId={activeNoteId}
+      />
     </div>
   )
 }

@@ -42,6 +42,8 @@ export const DEFAULTS = {
   telegramConnected: false,
   reminderSound: 'Ping',
   trashRetentionDays: 14,
+  quickBubbleEnabled: false,
+  quickAddShortcut: 'CommandOrControl+Alt+T',
 }
 
 let persistTimer = null

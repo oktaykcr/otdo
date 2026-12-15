@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Notification, dialog, shell, nativeImage, Menu, powerMonitor } = require('electron')
+const { app, BrowserWindow, ipcMain, Notification, dialog, shell, nativeImage, Menu, powerMonitor, globalShortcut, screen } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const { startGoogleDriveConnect, cancelGoogleDriveConnect, closeOAuthServer } = require('./googleOAuth')
@@ -216,26 +216,239 @@ function createWindow() {
     },
   })
 
-  // The window must never show remote pages: they would get window.api (fs access) via preload.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  hardenWebContents(mainWindow.webContents)
+  mainWindow.webContents.on('did-start-loading', () => { quickRendererReady = false })
+  // macOS: closing only hides the window so quick adds reach a live renderer without reloading it.
+  mainWindow.on('close', (e) => {
+    if (process.platform === 'darwin' && !isQuitting) {
+      e.preventDefault()
+      mainWindow.hide()
+    }
+  })
+  mainWindow.on('closed', () => {
+    mainWindow = null
+    quickRendererReady = false
+    // The quick-add bubble would otherwise keep the app alive on Windows/Linux.
+    if (process.platform !== 'darwin') app.quit()
+  })
+
+  loadRenderer(mainWindow)
+  if (isDev) mainWindow.webContents.openDevTools()
+}
+
+// Windows must never show remote pages: they would get window.api (fs access) via preload.
+function hardenWebContents(wc) {
+  wc.setWindowOpenHandler(({ url }) => {
     if (isSafeExternalUrl(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
-  mainWindow.webContents.on('will-navigate', (e, url) => {
+  wc.on('will-navigate', (e, url) => {
     const appUrl = isDev ? 'http://localhost:5173' : require('url').pathToFileURL(path.join(__dirname, '../dist/index.html')).href
     if (!url.startsWith(appUrl)) {
       e.preventDefault()
       if (isSafeExternalUrl(url)) shell.openExternal(url)
     }
   })
+}
 
-  if (isDev) {
-    mainWindow.loadURL('http://localhost:5173')
-    mainWindow.webContents.openDevTools()
-  } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
+function loadRenderer(win, hash = '') {
+  if (isDev) win.loadURL(`http://localhost:5173/${hash ? `#${hash}` : ''}`)
+  else win.loadFile(path.join(__dirname, '../dist/index.html'), hash ? { hash } : undefined)
+}
+
+// ─── Quick add: floating bubble + global shortcut ─────────────────────────
+// Two fixed-size windows: resizing a transparent window on macOS leaves an opaque background.
+const QUICK_BUBBLE = 56
+const QUICK_PANEL = { width: 380, height: 200 }
+let bubbleWindow = null
+let panelWindow = null
+let quickConfig = { bubble: false, shortcut: '' }
+let quickRendererReady = false
+let quickQueue = []
+let isQuitting = false
+
+function clampToWorkArea(x, y, w, h) {
+  const { workArea: wa } = screen.getDisplayMatching({ x, y, width: w, height: h })
+  return {
+    x: Math.round(Math.min(Math.max(x, wa.x), wa.x + wa.width - w)),
+    y: Math.round(Math.min(Math.max(y, wa.y), wa.y + wa.height - h)),
   }
 }
+
+function bubblePosition() {
+  const saved = store.get('quickBubblePos')
+  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    return clampToWorkArea(saved.x, saved.y, QUICK_BUBBLE, QUICK_BUBBLE)
+  }
+  const { workArea: wa } = screen.getPrimaryDisplay()
+  return { x: wa.x + wa.width - QUICK_BUBBLE - 24, y: wa.y + wa.height - QUICK_BUBBLE - 120 }
+}
+
+function createFloatingWindow(bounds, hash) {
+  const win = new BrowserWindow({
+    ...bounds,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+  win.setAlwaysOnTop(true, 'screen-saver')
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  // visibleOnFullScreen flips the macOS process type and can leave the Dock icon hidden.
+  restoreDockIcon()
+  win.on('closed', restoreDockIcon)
+  hardenWebContents(win.webContents)
+  loadRenderer(win, hash)
+  return win
+}
+
+function restoreDockIcon() {
+  if (process.platform === 'darwin') app.dock?.show()
+}
+
+function showBubble() {
+  if (bubbleWindow) return
+  const { x, y } = bubblePosition()
+  bubbleWindow = createFloatingWindow({ x, y, width: QUICK_BUBBLE, height: QUICK_BUBBLE }, '/quick/bubble')
+  bubbleWindow.once('ready-to-show', () => bubbleWindow?.showInactive())
+  bubbleWindow.on('closed', () => { bubbleWindow = null })
+}
+
+function panelBounds() {
+  const { width, height } = QUICK_PANEL
+  let x, y
+  if (bubbleWindow) {
+    const [bx, by] = bubbleWindow.getPosition()
+    x = bx + QUICK_BUBBLE - width
+    y = by - height - 8
+    const { workArea } = screen.getDisplayMatching({ x: bx, y: by, width: QUICK_BUBBLE, height: QUICK_BUBBLE })
+    if (y < workArea.y) y = by + QUICK_BUBBLE + 8
+  } else {
+    const { workArea: wa } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    x = wa.x + (wa.width - width) / 2
+    y = wa.y + wa.height * 0.25
+  }
+  return { ...clampToWorkArea(x, y, width, height), width, height }
+}
+
+function focusPanel() {
+  if (process.platform === 'darwin') app.focus({ steal: true })
+  panelWindow.show()
+  panelWindow.focus()
+  panelWindow.webContents.send('quick:mode', 'panel')
+}
+
+function openQuickPanel() {
+  if (panelWindow?.isVisible() && panelWindow.isFocused()) {
+    panelWindow.hide()
+    return
+  }
+  if (!panelWindow) {
+    panelWindow = createFloatingWindow(panelBounds(), '/quick/panel')
+    panelWindow.on('blur', () => panelWindow?.hide())
+    panelWindow.on('closed', () => { panelWindow = null })
+    panelWindow.once('ready-to-show', focusPanel)
+    return
+  }
+  const { x, y } = panelBounds()
+  panelWindow.setPosition(x, y)
+  focusPanel()
+}
+
+function showMainWindow() {
+  if (!mainWindow) createWindow()
+  else {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  }
+  if (process.platform === 'darwin') app.focus({ steal: true })
+}
+
+function hideBubbleSetting() {
+  store.set('settings', { ...(store.get('settings') || {}), quickBubbleEnabled: false })
+  applyQuickConfig({ ...quickConfig, bubble: false })
+  mainWindow?.webContents.send('quick:bubbleDisabled')
+}
+
+function applyQuickConfig(cfg = {}) {
+  quickConfig = {
+    bubble: !!cfg.bubble,
+    shortcut: typeof cfg.shortcut === 'string' ? cfg.shortcut.trim() : '',
+  }
+  globalShortcut.unregisterAll()
+  let shortcutOk = true
+  if (quickConfig.shortcut) {
+    try {
+      shortcutOk = globalShortcut.register(quickConfig.shortcut, openQuickPanel)
+    } catch {
+      shortcutOk = false
+    }
+  }
+  if (quickConfig.bubble) showBubble()
+  else bubbleWindow?.destroy()
+  return shortcutOk ? { ok: true } : { ok: false, error: 'Shortcut is invalid or used by another app' }
+}
+
+// Adds go through the main window's stores; queue them until it has loaded.
+function deliverQuickAdds() {
+  if (!mainWindow || !quickRendererReady) return
+  for (const payload of quickQueue) mainWindow.webContents.send('quick:add', payload)
+  quickQueue = []
+}
+
+ipcMain.handle('quick:configure', (_e, cfg) => applyQuickConfig(cfg))
+ipcMain.handle('quick:open', () => openQuickPanel())
+ipcMain.handle('quick:close', () => panelWindow?.hide())
+ipcMain.handle('quick:openMain', () => {
+  panelWindow?.hide()
+  showMainWindow()
+})
+ipcMain.handle('quick:menu', () => {
+  Menu.buildFromTemplate([
+    { label: 'Open OTDO', click: showMainWindow },
+    { label: 'Add todo / note…', click: openQuickPanel },
+    { type: 'separator' },
+    { label: 'Hide floating icon', click: hideBubbleSetting },
+    { label: 'Quit OTDO', click: () => app.quit() },
+  ]).popup({ window: bubbleWindow || undefined })
+})
+ipcMain.on('quick:moveTo', (_e, x, y) => {
+  if (bubbleWindow && Number.isFinite(x) && Number.isFinite(y)) {
+    bubbleWindow.setPosition(Math.round(x), Math.round(y))
+  }
+})
+ipcMain.handle('quick:dragEnd', () => {
+  if (!bubbleWindow) return
+  const [x, y] = bubbleWindow.getPosition()
+  store.set('quickBubblePos', clampToWorkArea(x, y, QUICK_BUBBLE, QUICK_BUBBLE))
+})
+ipcMain.handle('quick:rendererReady', () => {
+  quickRendererReady = true
+  deliverQuickAdds()
+})
+ipcMain.handle('quick:submit', (_e, payload) => {
+  const kind = payload?.kind === 'note' ? 'note' : 'todo'
+  const text = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 5000) : ''
+  const priority = ['high', 'medium', 'low'].includes(payload?.priority) ? payload.priority : 'medium'
+  if (!text) return { ok: false, error: 'Empty' }
+  quickQueue.push({ kind, text, priority })
+  if (!mainWindow) createWindow()
+  deliverQuickAdds()
+  return { ok: true }
+})
 
 app.whenReady().then(async () => {
   await loadStore()
@@ -255,15 +468,16 @@ app.whenReady().then(async () => {
 
   createWindow()
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
+  app.on('activate', () => showMainWindow())
 
   // Sleep / App Nap can make setTimeout fire early or drift. Re-arm from wall clock.
   powerMonitor.on('resume', () => recalibrateAllReminders('resume'))
   powerMonitor.on('unlock-screen', () => recalibrateAllReminders('unlock'))
   app.on('browser-window-focus', () => recalibrateAllReminders('focus'))
 })
+
+app.on('before-quit', () => { isQuitting = true })
+app.on('will-quit', () => globalShortcut.unregisterAll())
 
 app.on('window-all-closed', () => {
   closeOAuthServer()

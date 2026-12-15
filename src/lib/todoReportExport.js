@@ -8,7 +8,7 @@ import {
 
 const isElectron = typeof window !== 'undefined' && window.api?.isElectron
 
-async function downloadTextFile(filename, content, mimeType) {
+export async function downloadTextFile(filename, content, mimeType) {
   if (isElectron && window.api?.dialog?.saveFile && window.api?.fs?.writeFile) {
     const ext = filename.split('.').pop()
     const path = await window.api.dialog.saveFile({
@@ -45,12 +45,13 @@ function csvEscape(value) {
 
 function reportFilename(report, ext) {
   const { start, period } = report.range
-  const stamp = period === 'month' ? format(start, 'yyyy-MM') : format(start, 'yyyy-MM-dd')
+  const stamp = period === 'year' ? format(start, 'yyyy') : period === 'month' ? format(start, 'yyyy-MM') : format(start, 'yyyy-MM-dd')
   return `otdo-todo-report-${stamp}.${ext}`
 }
 
 function rangeLabel(report) {
   const { start, period } = report.range
+  if (period === 'year') return format(start, 'yyyy')
   return period === 'month' ? format(start, 'MMMM yyyy') : format(start, 'MMM d, yyyy')
 }
 
@@ -134,7 +135,7 @@ function mdList(title, todos, getDate) {
 
 export function buildTodoReportMarkdown(report) {
   const label = rangeLabel(report)
-  const periodLabel = report.range.period === 'month' ? 'Monthly' : 'Daily'
+  const periodLabel = { year: 'Yearly', month: 'Monthly' }[report.range.period] || 'Daily'
   const lines = [
     `# OTDO Todo Report — ${periodLabel}`,
     '',

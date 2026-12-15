@@ -21,6 +21,23 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
   </tr>
 </table>
 
+## Feature tour
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/gifs/quick-add.gif" alt="Quick add from the floating icon"><br><sub><b>Quick add</b> — always-on-top OTDO icon (or a global shortcut) adds a todo or note line to today's note from any app</sub></td>
+    <td width="50%"><img src="docs/gifs/dashboard-todos.gif" alt="Dashboard card opens a todo list"><br><sub><b>Dashboard → todo list</b> — click Due today / High priority / Overdue, change status, jump to the note</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/gifs/move-todo.gif" alt="Move a todo to another note"><br><sub><b>Move to note</b> — move a todo with its status, dates and reminder into another note</sub></td>
+    <td width="50%"><img src="docs/gifs/merge-todos.gif" alt="Merge todos into one note"><br><sub><b>Merge todos</b> — collect todos of day notes, all notes or selected notes into one linked note</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/gifs/yearly-report.gif" alt="Yearly activity report"><br><sub><b>Activity report</b> — daily / monthly / yearly todo activity, CSV / Markdown and full-year export</sub></td>
+    <td width="50%"></td>
+  </tr>
+</table>
+
 ## Features
 
 ### Notes & editor
@@ -55,6 +72,8 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 - **Priority** — `high`, `medium`, `low`
 - **Dates** — Start, Due, Cancel
 - **Reminders** — Once / Hourly / Daily / Weekly / Monthly
+- **Move to note** — Todo options → *Move to note* moves the todo (same status, dates, reminder) into another note
+- **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note; right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
 - **Desktop notification** + optional **Telegram** message
 - **macOS reminder sounds** — System default, silent, or built-in system sounds (Ping, Glass, …) with Preview
 
@@ -69,9 +88,11 @@ Active schedules and history live on the **Notifications** page. Scheduling uses
 
 ### Dashboard & gamification
 - Overview stats, deadlines, note/Drive/calendar counts
+- Todos / Due today / Overdue / With deadline / High priority cards open a temporary todo list; status changes there update the todo in its note
+- **Merge todos** — collects todos of day notes, all notes or selected notes into one note (“All day todos” / “All todos” / “Merged todos”); todos stay linked, export it from the editor
 - XP, level, titles (Novice → Legend), streak, recent XP
 - **XP toasts** + level-up toasts on earn
-- Activity report (Daily/Monthly) + CSV / Markdown export
+- Activity report (Daily / Monthly / Yearly) + CSV / Markdown export; Yearly also offers *Full year (notes + todos)* as one Markdown file
 
 ### Integrations
 - **Google Drive** — Your own OAuth credentials; auto-sync; **Import from Drive folder** (`.md` + `.canvas.json`)
@@ -114,7 +135,7 @@ Pushing a tag `v*` runs `.github/workflows/release.yml`, which builds on macOS (
 
 ```bash
 # 1. bump "version" in package.json and merge it (the workflow fails if the tag and version differ)
-git tag v1.0.7 && git push origin v1.0.7
+git tag v1.0.8 && git push origin v1.0.8
 ```
 
 macOS builds are **ad-hoc signed** (`scripts/adhoc-sign.js`) but not notarized, so on first launch macOS may say Apple cannot verify the app. Open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/OTDO.app`. Pick the `arm64` build on Apple Silicon and the `x64` build on Intel Macs. Removing the warning entirely needs an Apple Developer ID certificate and notarization.
@@ -128,7 +149,7 @@ Update the top-level fields in `package.json`:
 ```json
 {
   "name": "otdo",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "OTDO - Simple Todo & Note App",
   "author": "Your Name <email@example.com>"
 }
@@ -136,7 +157,7 @@ Update the top-level fields in `package.json`:
 
 | Field | Purpose |
 |-------|---------|
-| `version` | Appears in output names (`OTDO-1.0.7-arm64.dmg`) |
+| `version` | Appears in output names (`OTDO-1.0.8-arm64.dmg`) |
 | `author` | Clears electron-builder author warnings; package metadata |
 
 ### 2. Icon (optional)
@@ -190,11 +211,13 @@ npm run build:mac
 | Route | Component | Description |
 |-------|-----------|-------------|
 | `/` | `EditorPage` | Block / canvas editor, tabs, split, search, export |
-| `/dashboard` | `DashboardPage` | Stats, XP, activity report |
+| `/dashboard` | `DashboardPage` | Stats, XP, activity report (daily / monthly / yearly + full-year export), merge todos |
+| `/todos/:filter` | `TodoListPage` | Temporary todo list from a dashboard card (`open`, `dueToday`, `overdue`, `withDueDate`, `highPriority`) |
 | `/notifications` | `NotificationsPage` | Active reminders + history |
 | `/graph` | `GraphPage` | `@mention` note graph |
 | `/help` | `HelpPage` | XP, shortcuts, remind examples |
-| `/settings` | `SettingsPage` | Appearance, editor, notifications, tasks, storage, Drive, Telegram |
+| `/settings` | `SettingsPage` | Appearance, editor, notifications, tasks, quick add, storage, Drive, Telegram |
+| `#/quick` | `QuickAddWindow` | Separate always-on-top quick-add window (bubble / panel), not inside the app layout |
 
 ## Architecture
 
@@ -249,6 +272,8 @@ window.api.onNotificationPush(cb) / onReminderExpired(cb)
 window.api.oauth.googleDriveConnect(creds) / googleDriveCancel()
 window.api.dock.setBadge(count)
 window.api.shell.openExternal(url)
+window.api.quickAdd.configure({ bubble, shortcut }) / ready() / onAdd(cb)      // main window
+window.api.quickAdd.getMode() / onMode(cb) / open() / close() / submit(payload) // quick-add window
 window.api.platform / isElectron
 ```
 
@@ -278,6 +303,7 @@ otdo/
 ├── scripts/                 # fix-electron-name, adhoc-sign, icons
 ├── .github/workflows/       # release.yml (mac + windows installers)
 ├── docs/screenshots/        # README images
+├── docs/gifs/               # README feature GIFs
 ├── src/
 │   ├── App.jsx              # HashRouter, store init, Telegram polling
 │   ├── components/

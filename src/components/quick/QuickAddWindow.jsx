@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react'
+import { format } from 'date-fns'
+import { CheckSquare, StickyNote, X, AppWindow } from 'lucide-react'
+import AppLogo from '../common/AppLogo'
+import { TODO_PRIORITY } from '../../lib/todoStatus'
+
+const api = window.api?.quickAdd
+
+// Rendered in the always-on-top windows: #/quick/bubble (draggable icon) and #/quick/panel (quick-add form).
+export default function QuickAddWindow() {
+  const mode = window.location.hash.startsWith('#/quick/panel') ? 'panel' : 'bubble'
+  const [shownAt, setShownAt] = useState(0)
+  const [kind, setKind] = useState('todo')
+  const [priority, setPriority] = useState('medium')
+  const [text, setText] = useState('')
+  const [flash, setFlash] = useState('')
+  const inputRef = useRef(null)
+  const drag = useRef(null)
+
+  useEffect(() => {
+    document.documentElement.style.background = 'transparent'
+    document.body.style.background = 'transparent'
+    return api?.onMode(() => setShownAt(Date.now()))
+  }, [])
+
+  useEffect(() => {
+    if (mode !== 'panel') return
+    setFlash('')
+    setTimeout(() => inputRef.current?.focus(), 30)
+  }, [mode, shownAt])
+
+  const submit = async () => {
+    if (!text.trim()) return
+    const result = await api.submit({ kind, text, priority })
+    if (result?.ok) {
+      setText('')
+      setFlash(kind === 'todo' ? 'Todo added' : 'Added to note')
+    } else {
+      setFlash(result?.error || 'Could not add')
+    }
+  }
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') api.close()
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      submit()
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      setKind(k => (k === 'todo' ? 'note' : 'todo'))
+    }
+  }
+
+  // Manual drag so a short press still counts as a click on the bubble.
+  const onPointerDown = (e) => {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { ox: e.clientX, oy: e.clientY, sx: e.screenX, sy: e.screenY, moved: false }
+  }
+  const onPointerMove = (e) => {
+    const d = drag.current
+    if (!d) return
+    if (Math.abs(e.screenX - d.sx) + Math.abs(e.screenY - d.sy) > 4) d.moved = true
+    if (d.moved) api.moveTo(e.screenX - d.ox, e.screenY - d.oy)
+  }
+  const onPointerUp = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (d.moved) api.dragEnd()
+    else api.open()
+  }
+
+  if (mode === 'bubble') {
+    return (
+      <div className="h-full w-full flex items-center justify-center select-none">
+        <button
+          type="button"
+          title="Click: quick add · Right-click: open OTDO, hide icon, quit"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onContextMenu={(e) => { e.preventDefault(); api.menu() }}
+          className="w-12 h-12 rounded-full bg-surface border border-border shadow-lg flex items-center justify-center
+                     hover:border-accent transition-colors cursor-pointer"
+        >
+          <AppLogo size={30} className="rounded-full pointer-events-none" />
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="h-full w-full p-1.5">
+      <div className="h-full flex flex-col gap-2 rounded-2xl bg-surface border border-border shadow-modal p-3">
+        <div className="flex items-center gap-2">
+          <AppLogo size={18} />
+          <span className="text-body-sm font-semibold text-text flex-1 truncate">
+            {format(new Date(), 'MMM d, yyyy')}
+          </span>
+          <div className="flex rounded-lg border border-border overflow-hidden text-label">
+            {[['todo', 'Todo', CheckSquare], ['note', 'Note', StickyNote]].map(([k, label, Icon]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => { setKind(k); inputRef.current?.focus() }}
+                className={`flex items-center gap-1 px-2 py-1 transition-colors ${
+                  kind === k ? 'bg-accent text-white' : 'text-text-muted hover:bg-surface2'
+                }`}
+              >
+                <Icon size={12} /> {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => api.openMain()} title="Open OTDO" className="p-1 rounded-md text-text-faint hover:text-text hover:bg-surface2">
+            <AppWindow size={14} />
+          </button>
+          <button type="button" onClick={() => api.close()} className="p-1 rounded-md text-text-faint hover:text-text hover:bg-surface2">
+            <X size={14} />
+          </button>
+        </div>
+        <textarea
+          ref={inputRef}
+          value={text}
+          onChange={e => { setText(e.target.value); setFlash('') }}
+          onKeyDown={onKeyDown}
+          placeholder={kind === 'todo' ? 'New todo for today…' : 'Note for today…'}
+          className="flex-1 w-full resize-none bg-surface2 border border-border rounded-lg px-3 py-2 text-body-md text-text
+                     placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-accent"
+        />
+        <div className="flex items-center gap-2 text-label">
+          {kind === 'todo' && Object.entries(TODO_PRIORITY).map(([p, cfg]) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPriority(p)}
+              className={`px-2 py-0.5 rounded-md capitalize border transition-colors ${
+                priority === p ? 'text-white border-transparent' : 'text-text-faint border-border hover:bg-surface2'
+              }`}
+              style={priority === p ? { backgroundColor: cfg.color } : undefined}
+            >
+              {p}
+            </button>
+          ))}
+          <span className="flex-1 text-right text-text-faint truncate">
+            {flash || 'Enter to add · Shift+Enter new line · Esc close'}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}

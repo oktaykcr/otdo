@@ -8,6 +8,7 @@ import {
   NOTE_TYPE_CANVAS,
   parseDriveNoteFileName,
   defaultNoteContent,
+  isCanvasNote,
 } from '../lib/noteCanvas'
 import useTodoStore from './todoStore'
 import { PERSIST_STATUS, isPersistBusy } from '../lib/notePersistStatus'
@@ -57,6 +58,8 @@ import useGamificationStore from './gamificationStore'
 import useSettingsStore from './settingsStore'
 
 const isElectron = typeof window !== 'undefined' && window.api?.isElectron
+
+export const MERGED_TODOS_NOTE_NAMES = { day: 'All day todos', all: 'All todos', selected: 'Merged todos' }
 
 let persistIdleTimer = null
 let persistChain = Promise.resolve()
@@ -398,6 +401,7 @@ const useNoteStore = create((set, get) => {
   panes: createDefaultEditorLayout().panes,
   activePaneId: createDefaultEditorLayout().activePaneId,
   noteDrafts: {},
+  noteRevs: {}, // bumped by writeNoteContent so open editors re-parse
 
   init: async () => {
     const meta = await loadMeta()
@@ -751,7 +755,7 @@ const useNoteStore = create((set, get) => {
       const notes = [...get().notes, note]
       set({ notes })
       await persistStoreState(get)
-      await get().openNote(note.id)
+      if (data.open !== false) await get().openNote(note.id)
       await useGamificationStore.getState().awardNoteCreate(note)
       return note
     } catch (err) {
@@ -764,6 +768,110 @@ const useNoteStore = create((set, get) => {
     const existing = findCalendarFolder(get().folders)
     if (existing) return existing
     return get().addFolder({ name: CALENDAR_FOLDER_NAME })
+  },
+
+  // Today's (or any day's) calendar note, created without opening it.
+  ensureCalendarNote: async (date) => {
+    const calendarDate = toCalendarDateKey(date)
+    const existing = get().notes.find(n => n.calendarDate === calendarDate && !isNoteTrashed(n))
+    if (existing) return existing
+    const folder = await get().ensureCalendarFolder()
+    return get().addNote({
+      name: calendarNoteTitle(date),
+      folderId: folder.id,
+      calendarDate,
+      icon: 'calendar',
+      open: false,
+    })
+  },
+
+  readNoteContent: async (noteId) => {
+    const note = get().notes.find(n => n.id === noteId)
+    return note ? readStoredNoteContent(note, get()) : ''
+  },
+
+  // Writes a note that may not be open; open editors reload it via noteRevs.
+  writeNoteContent: async (noteId, content) => {
+    const note = get().notes.find(n => n.id === noteId)
+    if (!note || isNoteTrashed(note)) return { ok: false, error: 'Note not found' }
+
+    let filePath = note.path
+    if (isElectron && !filePath) {
+      const basePath = await getNotesBasePath()
+      if (basePath) filePath = buildNotePath(basePath, note, get().folders)
+    }
+    if (isElectron && filePath) {
+      const result = await writeNoteFile(filePath, content)
+      if (!result.ok) return result
+    } else {
+      localStorage.setItem(`otdo-note-${noteId}`, content)
+    }
+
+    set(s => ({
+      notes: s.notes.map(n => n.id === noteId
+        ? { ...n, path: filePath || n.path, updatedAt: new Date().toISOString() }
+        : n),
+      noteDrafts: { ...s.noteDrafts, [noteId]: { content, isDirty: false } },
+      noteRevs: { ...s.noteRevs, [noteId]: (s.noteRevs[noteId] || 0) + 1 },
+      ...(s.activeNoteId === noteId ? { activeContent: content, isDirty: false } : {}),
+    }))
+    await persistStoreState(get)
+    scheduleNoteReminderSync(noteId)
+    if (note.cloudSync) get().syncNoteById(noteId)
+    return { ok: true }
+  },
+
+  appendToNote: async (noteId, lines) => {
+    const current = await get().readNoteContent(noteId)
+    return get().writeNoteContent(noteId, `${current.replace(/\s+$/, '')}\n${lines.join('\n')}\n`)
+  },
+
+  // todoId -> first live markdown note that links it (calendar notes win).
+  getTodoNoteIndex: async () => {
+    const state = get()
+    const index = new Map()
+    const candidates = state.notes
+      .filter(n => !isNoteTrashed(n) && !isCanvasNote(n))
+      .sort((a, b) => (b.calendarDate ? 1 : 0) - (a.calendarDate ? 1 : 0))
+    for (const note of candidates) {
+      const content = await readStoredNoteContent(note, state)
+      for (const id of extractTodoIdsFromMarkdown(content)) {
+        if (!index.has(id)) index.set(id, note)
+      }
+    }
+    return index
+  },
+
+  moveTodoToNote: async (todoId, title, targetNoteId) => {
+    return get().appendToNote(targetNoteId, [`- [ ] ${title} <!--todo:${todoId}-->`])
+  },
+
+  // Collects todo lines into one note (same todo ids, so status stays shared).
+  // scope: 'day' (calendar notes) | 'all' (every markdown note) | 'selected' (noteIds)
+  mergeTodos: async ({ scope = 'day', noteIds = [] } = {}) => {
+    const state = get()
+    const targetName = MERGED_TODOS_NOTE_NAMES[scope] || MERGED_TODOS_NOTE_NAMES.day
+    const mergedNames = new Set(Object.values(MERGED_TODOS_NOTE_NAMES))
+    const picked = new Set(noteIds)
+    const sources = state.notes
+      .filter(n => !isNoteTrashed(n) && !isCanvasNote(n) && !mergedNames.has(n.name))
+      .filter(n => scope === 'all' || (scope === 'selected' ? picked.has(n.id) : !!n.calendarDate))
+      .sort((a, b) => (a.calendarDate || '').localeCompare(b.calendarDate || '') || a.name.localeCompare(b.name))
+    const lines = [`# ${targetName}`, '']
+    let count = 0
+    for (const note of sources) {
+      const todoLines = (await readStoredNoteContent(note, state))
+        .split('\n')
+        .filter(l => /^- \[( |x)\] .+<!--todo:[^>]+-->\s*$/.test(l))
+      if (!todoLines.length) continue
+      count += todoLines.length
+      lines.push(`## ${note.name}`, ...todoLines, '')
+    }
+    let target = state.notes.find(n => n.name === targetName && !n.calendarDate && !isNoteTrashed(n))
+    if (!target) target = await get().addNote({ name: targetName, icon: 'list', open: false })
+    await get().writeNoteContent(target.id, lines.join('\n'))
+    await get().openNote(target.id)
+    return { note: target, count }
   },
 
   openOrCreateCalendarNote: async (date) => {

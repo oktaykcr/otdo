@@ -75,6 +75,36 @@ contextBridge.exposeInMainWorld('api', {
   googleDriveConnect: (creds) => ipcRenderer.invoke('oauth:googleDriveConnect', creds),
   googleDriveCancel: () => ipcRenderer.invoke('oauth:googleDriveCancel'),
 
+  quickAdd: {
+    configure: (cfg) => ipcRenderer.invoke('quick:configure', cfg),
+    ready: () => ipcRenderer.invoke('quick:rendererReady'),
+    onAdd: (callback) => {
+      ipcRenderer.removeAllListeners('quick:add')
+      const handler = (_event, payload) => callback(payload)
+      ipcRenderer.on('quick:add', handler)
+      return () => ipcRenderer.removeListener('quick:add', handler)
+    },
+    onBubbleDisabled: (callback) => {
+      ipcRenderer.removeAllListeners('quick:bubbleDisabled')
+      ipcRenderer.on('quick:bubbleDisabled', () => callback())
+      return () => ipcRenderer.removeAllListeners('quick:bubbleDisabled')
+    },
+    // Used by the floating quick-add windows
+    onMode: (callback) => {
+      ipcRenderer.removeAllListeners('quick:mode')
+      const handler = (_event, mode) => callback(mode)
+      ipcRenderer.on('quick:mode', handler)
+      return () => ipcRenderer.removeListener('quick:mode', handler)
+    },
+    open: () => ipcRenderer.invoke('quick:open'),
+    close: () => ipcRenderer.invoke('quick:close'),
+    openMain: () => ipcRenderer.invoke('quick:openMain'),
+    menu: () => ipcRenderer.invoke('quick:menu'),
+    moveTo: (x, y) => ipcRenderer.send('quick:moveTo', x, y),
+    dragEnd: () => ipcRenderer.invoke('quick:dragEnd'),
+    submit: (payload) => ipcRenderer.invoke('quick:submit', payload),
+  },
+
   // Platform info
   platform: process.platform,
   isElectron: true,

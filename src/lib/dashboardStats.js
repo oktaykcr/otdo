@@ -10,6 +10,17 @@ export function isTodoOverdue(todo) {
   return new Date(todo.dueDate) < new Date()
 }
 
+const isOpen = t => t.status !== 'done' && t.status !== 'cancelled'
+
+// Shared by the dashboard counts and the /todos/:filter page so they always agree.
+export const TODO_FILTERS = {
+  open: { label: 'Open todos', test: isOpen },
+  dueToday: { label: 'Due today', test: t => isOpen(t) && !!t.dueDate && isToday(new Date(t.dueDate)) },
+  overdue: { label: 'Overdue', test: t => isTodoOverdue(t) },
+  withDueDate: { label: 'With deadline', test: t => isOpen(t) && !!t.dueDate },
+  highPriority: { label: 'High priority', test: t => isOpen(t) && t.priority === 'high' },
+}
+
 export function computeDashboardStats({ todos = [], notes = [], folders = [], activeReminders = [], quickReminders = [] }) {
   const liveNotes = activeNotes(notes)
   const pending = todos.filter(t => t.status === 'pending').length
@@ -22,9 +33,9 @@ export function computeDashboardStats({ todos = [], notes = [], folders = [], ac
     return at && isToday(at)
   }).length
 
-  const withDueDate = todos.filter(t => t.dueDate && t.status !== 'done' && t.status !== 'cancelled')
-  const dueToday = withDueDate.filter(t => isToday(new Date(t.dueDate))).length
-  const overdue = withDueDate.filter(t => isTodoOverdue(t)).length
+  const withDueDate = todos.filter(TODO_FILTERS.withDueDate.test)
+  const dueToday = todos.filter(TODO_FILTERS.dueToday.test).length
+  const overdue = todos.filter(TODO_FILTERS.overdue.test).length
 
   const todoReminders = todos.filter(t => t.reminder?.enabled).length
   const noteReminders = liveNotes.filter(n => n.reminder?.enabled).length
@@ -41,9 +52,7 @@ export function computeDashboardStats({ todos = [], notes = [], folders = [], ac
   const calendarToday = liveNotes.filter(n => n.calendarDate === todayKey).length
   const pinnedNotes = liveNotes.filter(n => n.pinned).length
 
-  const highPriority = todos.filter(
-    t => t.priority === 'high' && t.status !== 'done' && t.status !== 'cancelled'
-  ).length
+  const highPriority = todos.filter(TODO_FILTERS.highPriority.test).length
 
   return {
     todos: {
