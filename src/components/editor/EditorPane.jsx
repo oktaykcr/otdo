@@ -40,6 +40,8 @@ export default function EditorPane({
   const activeNote = noteId ? notes.find(n => n.id === noteId) : null
   const noteTags = activeNote?.tags || []
   const isCanvas = isCanvasNote(activeNote)
+  const noteRev = useNoteStore(s => (noteId && s.noteRevs[noteId]) || 0)
+  const editKey = `${noteId}:${noteRev}`
 
   const [blocks, setBlocks] = useState([])
   const editingNoteId = useRef(null)
@@ -62,9 +64,9 @@ export default function EditorPane({
       resetHistory()
       return
     }
-    if (editingNoteId.current === noteId) return
+    if (editingNoteId.current === editKey) return
 
-    editingNoteId.current = noteId
+    editingNoteId.current = editKey
     resetHistory()
 
     const draftContent = useNoteStore.getState().noteDrafts[noteId]?.content
@@ -75,7 +77,7 @@ export default function EditorPane({
 
     const fallback = `# ${notes.find(n => n.id === noteId)?.name || 'Untitled'}\n\n`
     setBlocks(parseBlocks(draftContent || fallback))
-  }, [noteId, notes, resetHistory, isCanvas])
+  }, [noteId, editKey, notes, resetHistory, isCanvas])
 
   useEffect(() => {
     if (!noteId || isCanvas) return
@@ -84,9 +86,9 @@ export default function EditorPane({
       ensureNoteDraft(noteId)
       return
     }
-    if (editingNoteId.current !== noteId) return
+    if (editingNoteId.current !== editKey) return
     setBlocks(prev => (prev.length === 0 ? parseBlocks(draftContent) : prev))
-  }, [noteId, noteDrafts, ensureNoteDraft, isCanvas])
+  }, [noteId, editKey, noteDrafts, ensureNoteDraft, isCanvas])
 
   const matches = useMemo(
     () => (isActivePane && searchQuery.trim() && !isCanvas

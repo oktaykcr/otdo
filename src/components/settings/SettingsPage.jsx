@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   HardDrive, Cloud, Send, Moon, Sun, Folder, PenLine, ListTodo,
-  CheckCircle, XCircle, Loader, ExternalLink, Eye, EyeOff, ArrowLeft, Download, Bell, Volume2, Trash2, RefreshCw,
+  CheckCircle, XCircle, Loader, ExternalLink, Eye, EyeOff, ArrowLeft, Download, Bell, Volume2, Trash2, RefreshCw, Zap,
 } from 'lucide-react'
+import QuickAddSettings from './QuickAddSettings'
 import { TRASH_RETENTION_OPTIONS, DEFAULT_TRASH_RETENTION_DAYS } from '../../lib/noteTrash'
 import { exportBackup, importBackup } from '../../lib/appBackup'
 import useSettingsStore from '../../store/settingsStore'
@@ -575,6 +576,12 @@ export default function SettingsPage() {
               onChange={v => update({ showCancelledTodos: v }, true)}
             />
           </Section>
+
+          {isElectron && (
+            <Section icon={Zap} title="Quick add">
+              <QuickAddSettings Toggle={Toggle} />
+            </Section>
+          )}
 
           {/* Local Storage */}
           <Section icon={HardDrive} title="Local Storage">

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { HashRouter, Routes, Route } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import EditorPage from './components/editor/EditorPage'
@@ -7,6 +7,7 @@ import GraphPage from './components/graph/GraphPage'
 import NotificationsPage from './components/notifications/NotificationsPage'
 import DashboardPage from './components/dashboard/DashboardPage'
 import HelpPage from './components/help/HelpPage'
+import TodoListPage from './components/todos/TodoListPage'
 import useTodoStore from './store/todoStore'
 import useNoteStore from './store/noteStore'
 import useSettingsStore from './store/settingsStore'
@@ -17,6 +18,7 @@ import { startPolling, stopPolling, handleCommand } from './services/telegram'
 import FontScaleEffect from './components/common/FontScaleEffect'
 import AppLogo from './components/common/AppLogo'
 import { isQuickReminderId } from './lib/quickReminders'
+import { handleQuickAdd } from './lib/quickAdd'
 
 export default function App() {
   const loaded       = useSettingsStore(s => s.loaded)
@@ -38,6 +40,9 @@ export default function App() {
   const telegramConnected = useSettingsStore(s => s.telegramConnected)
   const telegramBotToken  = useSettingsStore(s => s.telegramBotToken)
   const telegramChatId    = useSettingsStore(s => s.telegramChatId)
+  const quickBubbleEnabled = useSettingsStore(s => s.quickBubbleEnabled)
+  const quickAddShortcut   = useSettingsStore(s => s.quickAddShortcut)
+  const [storesReady, setStoresReady] = useState(false)
 
   useEffect(() => {
     initSettings().then(async () => {
@@ -46,8 +51,26 @@ export default function App() {
       await initNotifications()
       await initQuickReminders()
       await initGamification()
+      setStoresReady(true)
     })
   }, [])
+
+  useEffect(() => {
+    if (!storesReady || !window.api?.quickAdd) return
+    const unsubscribe = window.api.quickAdd.onAdd(payload => {
+      handleQuickAdd(payload).catch(err => console.error('[OTDO] Quick add failed:', err))
+    })
+    const offBubble = window.api.quickAdd.onBubbleDisabled(() => {
+      useSettingsStore.getState().update({ quickBubbleEnabled: false })
+    })
+    window.api.quickAdd.ready()
+    return () => { unsubscribe(); offBubble() }
+  }, [storesReady])
+
+  useEffect(() => {
+    if (!loaded || !window.api?.quickAdd) return
+    window.api.quickAdd.configure({ bubble: quickBubbleEnabled, shortcut: quickAddShortcut })
+  }, [loaded, quickBubbleEnabled, quickAddShortcut])
 
   useEffect(() => {
     if (!notificationsLoaded || !window.api?.dock?.setBadge) return
@@ -117,6 +140,7 @@ export default function App() {
         <Route path="/" element={<AppLayout />}>
           <Route index element={<EditorPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="todos/:filter" element={<TodoListPage />} />
           <Route path="graph" element={<GraphPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="help" element={<HelpPage />} />

@@ -31,7 +31,9 @@ npm run icons:mac         # Generate build/icon.icns
 | Path | Page |
 |------|------|
 | `/` | EditorPage (block/canvas editor, tabs, split) |
-| `/dashboard` | DashboardPage (stats, XP, activity report) |
+| `/dashboard` | DashboardPage (stats, XP, activity report daily/monthly/yearly + full-year export, merge todos) |
+| `/todos/:filter` | TodoListPage (temporary list from a dashboard card; filters in `TODO_FILTERS`) |
+| `#/quick` | QuickAddWindow (separate always-on-top window, rendered by `main.jsx` instead of App) |
 | `/notifications` | NotificationsPage (active reminders + history) |
 | `/graph` | GraphPage (`@mention` note graph) |
 | `/help` | HelpPage (XP, shortcuts, remind examples) |
@@ -63,6 +65,8 @@ window.api.oauth.googleDriveConnect(creds)
 window.api.oauth.googleDriveCancel()
 window.api.dock.setBadge(count)
 window.api.shell.openExternal(url)
+window.api.quickAdd.configure/ready/onAdd            // main window
+window.api.quickAdd.getMode/onMode/open/close/moveTo/dragEnd/submit  // quick window
 window.api.platform / isElectron
 ```
 
@@ -138,6 +142,8 @@ Free-form `#tags` on notes are separate from these color labels.
 - Delete → soft delete (`deletedAt` + move under `.otdo-trash`); restore / permanent delete / empty trash in Sidebar
 - Retention: settings `trashRetentionDays` (7|14|30|60, default 14); `purgeExpiredTrash` on init
 - Todo blocks in markdown link via `<!--todo:uuid-->`
+- `noteStore.writeNoteContent` / `appendToNote` change a note without opening it; open editors reload via `noteRevs`
+- Quick add (bubble / global shortcut): quick window → `quick:submit` → main queues → main window `quick:add` → `src/lib/quickAdd.js` appends to today's calendar note
 
 ## Todo Status Flow
 `pending` → `in-progress` → `done` (or `cancelled`)

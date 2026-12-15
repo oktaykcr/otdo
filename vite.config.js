@@ -6,6 +6,8 @@ export default defineConfig({
   base: './',
   server: {
     port: 5173,
+    strictPort: true, // Electron loads exactly :5173; never fall back to another port
+
   },
   build: {
     outDir: 'dist',

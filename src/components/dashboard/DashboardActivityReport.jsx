@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
 import {
-  CheckCircle2, Plus, XCircle, Download, ChevronDown, FileText, Table2,
+  CheckCircle2, Plus, XCircle, Download, ChevronDown, FileText, Table2, BookOpen,
 } from 'lucide-react'
+import useNoteStore from '../../store/noteStore'
+import { availableYears, exportYear } from '../../lib/yearExport'
 import { TODO_STATUS, TODO_PRIORITY } from '../../lib/todoStatus'
 import {
   buildTodoActivityReport,
@@ -16,6 +18,7 @@ import { displayTodoTitle } from '../../lib/todoTitle'
 const PERIODS = [
   { value: 'day', label: 'Daily' },
   { value: 'month', label: 'Monthly' },
+  { value: 'year', label: 'Yearly' },
 ]
 
 function formatEventTime(date) {
@@ -74,15 +77,23 @@ export default function DashboardActivityReport({ todos }) {
   const [period, setPeriod] = useState('day')
   const [exportOpen, setExportOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const notes = useNoteStore(s => s.notes)
+  const readNoteContent = useNoteStore(s => s.readNoteContent)
+  const years = availableYears(notes, todos)
+  const [year, setYear] = useState(years[0])
 
-  const report = buildTodoActivityReport(todos, { period })
+  const anchorDate = period === 'year' ? new Date(Number(year), 0, 1) : new Date()
+  const report = buildTodoActivityReport(todos, { period, anchorDate })
   const label = rangeLabel(report)
 
   const handleExport = async (formatType) => {
     setExporting(true)
     setExportOpen(false)
     try {
-      await exportTodoActivityReport(report, formatType)
+      if (formatType === 'year-full') await exportYear(Number(year), { notes, todos, readNoteContent })
+      else await exportTodoActivityReport(report, formatType)
+    } catch (err) {
+      console.error('[OTDO] Export failed:', err)
     } finally {
       setExporting(false)
     }
@@ -107,7 +118,13 @@ export default function DashboardActivityReport({ todos }) {
             </button>
           ))}
         </div>
-        <span className="text-label text-text-faint tabular-nums">{label}</span>
+        {period === 'year' ? (
+          <select value={year} onChange={e => setYear(e.target.value)} className="input w-24 py-1 text-body-sm">
+            {years.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        ) : (
+          <span className="text-label text-text-faint tabular-nums">{label}</span>
+        )}
 
         <div className="ml-auto relative">
           <button
@@ -128,7 +145,7 @@ export default function DashboardActivityReport({ todos }) {
                 aria-label="Close export menu"
                 onClick={() => setExportOpen(false)}
               />
-              <div className="absolute right-0 top-full mt-1 z-20 w-44 card p-1 shadow-elevated space-y-0.5">
+              <div className="absolute right-0 top-full mt-1 z-20 w-56 card p-1 shadow-elevated space-y-0.5">
                 <button
                   type="button"
                   onClick={() => handleExport('csv')}
@@ -147,6 +164,18 @@ export default function DashboardActivityReport({ todos }) {
                   <FileText size={14} />
                   Markdown
                 </button>
+                {period === 'year' && (
+                  <button
+                    type="button"
+                    onClick={() => handleExport('year-full')}
+                    title="All notes and todos of the year in one Markdown file"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-body-sm
+                               text-text-muted hover:bg-surface2 hover:text-text transition-colors"
+                  >
+                    <BookOpen size={14} />
+                    Full year (notes + todos)
+                  </button>
+                )}
               </div>
             </>
           )}
