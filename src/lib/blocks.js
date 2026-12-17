@@ -1,8 +1,9 @@
 /**
  * Block data model ↔ Markdown serialization
  *
- * Block: { id, type, content, todoId?, indent?, lang? }
- * Types: p | h1 | h2 | h3 | bullet | numbered | quote | code | divider | todo | table
+ * Block: { id, type, content, todoId?, indent?, lang?, src? }
+ * Types: p | h1 | h2 | h3 | bullet | numbered | quote | code | divider | todo | table | image
+ * Image: content is the alt text, src the markdown target (`![alt](src)` on its own line)
  */
 
 import { normalizeLang } from './codeLanguages'
@@ -235,6 +236,13 @@ export function parseBlocks(markdown) {
       i++; continue
     }
 
+    // Image on its own line
+    const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/)
+    if (image) {
+      blocks.push(newBlock('image', image[1], { src: image[2] }))
+      i++; continue
+    }
+
     // Empty line → skip (not a block)
     if (line.trim() === '') {
       // Only add paragraph separator if needed
@@ -267,6 +275,7 @@ export function serializeBlocks(blocks) {
         return `- [ ] ${b.content}${id}`
       }
       case 'table': return serializeTable(b.rows)
+      case 'image': return `![${(b.content || '').replace(/[[\]]/g, '')}](${b.src})`
       default:        return b.content
     }
   }).join('\n')

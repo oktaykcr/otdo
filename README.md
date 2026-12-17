@@ -25,7 +25,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/gifs/quick-add.gif" alt="Quick add from the floating icon"><br><sub><b>Quick add</b> — always-on-top OTDO icon (or a global shortcut) adds a todo or note line to today's note from any app</sub></td>
+    <td width="50%"><img src="docs/gifs/quick-add.gif" alt="Quick add from the floating icon"><br><sub><b>Quick add</b> — always-on-top OTDO icon (or a global shortcut) adds a todo or note line to today's note from any app; the <i>Today</i> tab ticks off today's todos</sub></td>
     <td width="50%"><img src="docs/gifs/dashboard-todos.gif" alt="Dashboard card opens a todo list"><br><sub><b>Dashboard → todo list</b> — click Due today / High priority / Overdue, change status, jump to the note</sub></td>
   </tr>
   <tr>
@@ -33,8 +33,8 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
     <td width="50%"><img src="docs/gifs/merge-todos.gif" alt="Merge todos into one note"><br><sub><b>Merge todos</b> — collect todos of day notes, all notes or selected notes into one linked note</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/gifs/paste-image.gif" alt="Paste an image into a note"><br><sub><b>Paste images</b> — paste a screenshot or copied image straight into a note; it is saved next to your notes</sub></td>
     <td width="50%"><img src="docs/gifs/yearly-report.gif" alt="Yearly activity report"><br><sub><b>Activity report</b> — daily / monthly / yearly todo activity, CSV / Markdown and full-year export</sub></td>
-    <td width="50%"></td>
   </tr>
 </table>
 
@@ -43,6 +43,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 ### Notes & editor
 - **Two note types** — **Note** (markdown / block editor) and **Canvas** (shapes + arrows, `.canvas.json`)
 - **Block editor** — Paragraph, headings (H1–H3), lists, quote, code, table, divider, link, todo; `/today` `/date` `/time` inserts
+- **Paste images** — `⌘V` / `Ctrl+V` an image (screenshot, copied picture) into a note; it is stored as a file in `<notes folder>/.otdo-assets/` and linked with standard markdown `![](.otdo-assets/….png)`
 - **Slash commands** — `/` to insert blocks; todos support priority, due date, and reminder form
 - **Inline formatting** — Bold, italic, strikethrough, code, color, link; floating toolbar + shortcuts (`⌘B` / `⌘I` / `⌘K` …)
 - **Note mentions** — `@` to link other notes; edges appear in Graph
@@ -73,7 +74,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 - **Dates** — Start, Due, Cancel
 - **Reminders** — Once / Hourly / Daily / Weekly / Monthly
 - **Move to note** — Todo options → *Move to note* moves the todo (same status, dates, reminder) into another note
-- **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note; right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
+- **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note, and a *Today* tab lists that note's todos so you can tick them off or change their status; right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
 - **Desktop notification** + optional **Telegram** message
 - **macOS reminder sounds** — System default, silent, or built-in system sounds (Ping, Glass, …) with Preview
 
@@ -135,7 +136,7 @@ Pushing a tag `v*` runs `.github/workflows/release.yml`, which builds on macOS (
 
 ```bash
 # 1. bump "version" in package.json and merge it (the workflow fails if the tag and version differ)
-git tag v1.0.8 && git push origin v1.0.8
+git tag v1.0.9 && git push origin v1.0.9
 ```
 
 macOS builds are **ad-hoc signed** (`scripts/adhoc-sign.js`) but not notarized, so on first launch macOS may say Apple cannot verify the app. Open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/OTDO.app`. Pick the `arm64` build on Apple Silicon and the `x64` build on Intel Macs. Removing the warning entirely needs an Apple Developer ID certificate and notarization.
@@ -149,7 +150,7 @@ Update the top-level fields in `package.json`:
 ```json
 {
   "name": "otdo",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "OTDO - Simple Todo & Note App",
   "author": "Your Name <email@example.com>"
 }
@@ -157,7 +158,7 @@ Update the top-level fields in `package.json`:
 
 | Field | Purpose |
 |-------|---------|
-| `version` | Appears in output names (`OTDO-1.0.8-arm64.dmg`) |
+| `version` | Appears in output names (`OTDO-1.0.9-arm64.dmg`) |
 | `author` | Clears electron-builder author warnings; package metadata |
 
 ### 2. Icon (optional)
@@ -272,8 +273,8 @@ window.api.onNotificationPush(cb) / onReminderExpired(cb)
 window.api.oauth.googleDriveConnect(creds) / googleDriveCancel()
 window.api.dock.setBadge(count)
 window.api.shell.openExternal(url)
-window.api.quickAdd.configure({ bubble, shortcut }) / ready() / onAdd(cb)      // main window
-window.api.quickAdd.getMode() / onMode(cb) / open() / close() / submit(payload) // quick-add window
+window.api.quickAdd.configure({ bubble, shortcut }) / ready() / onRequest(cb)  // main window
+window.api.quickAdd.onMode(cb) / open() / close() / submit(payload) / today() / setStatus(id, status) // quick-add window
 window.api.platform / isElectron
 ```
 

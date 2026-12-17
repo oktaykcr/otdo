@@ -18,7 +18,7 @@ import { startPolling, stopPolling, handleCommand } from './services/telegram'
 import FontScaleEffect from './components/common/FontScaleEffect'
 import AppLogo from './components/common/AppLogo'
 import { isQuickReminderId } from './lib/quickReminders'
-import { handleQuickAdd } from './lib/quickAdd'
+import { handleQuickRequest } from './lib/quickAdd'
 
 export default function App() {
   const loaded       = useSettingsStore(s => s.loaded)
@@ -57,9 +57,10 @@ export default function App() {
 
   useEffect(() => {
     if (!storesReady || !window.api?.quickAdd) return
-    const unsubscribe = window.api.quickAdd.onAdd(payload => {
-      handleQuickAdd(payload).catch(err => console.error('[OTDO] Quick add failed:', err))
-    })
+    const unsubscribe = window.api.quickAdd.onRequest(msg => handleQuickRequest(msg).catch(err => {
+      console.error('[OTDO] Quick add failed:', err)
+      throw err
+    }))
     const offBubble = window.api.quickAdd.onBubbleDisabled(() => {
       useSettingsStore.getState().update({ quickBubbleEnabled: false })
     })

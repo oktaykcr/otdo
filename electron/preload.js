@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('api', {
 
   // File system
   fs: {
-    readFile: (path) => ipcRenderer.invoke('fs:readFile', path),
+    readFile: (path, opts) => ipcRenderer.invoke('fs:readFile', path, opts),
     writeFile: (path, content, opts) => ipcRenderer.invoke('fs:writeFile', path, content, opts),
     deleteFile: (path) => ipcRenderer.invoke('fs:deleteFile', path),
     listDir: (path) => ipcRenderer.invoke('fs:listDir', path),
@@ -78,11 +78,14 @@ contextBridge.exposeInMainWorld('api', {
   quickAdd: {
     configure: (cfg) => ipcRenderer.invoke('quick:configure', cfg),
     ready: () => ipcRenderer.invoke('quick:rendererReady'),
-    onAdd: (callback) => {
-      ipcRenderer.removeAllListeners('quick:add')
-      const handler = (_event, payload) => callback(payload)
-      ipcRenderer.on('quick:add', handler)
-      return () => ipcRenderer.removeListener('quick:add', handler)
+    onRequest: (handler) => {
+      ipcRenderer.removeAllListeners('quick:request')
+      ipcRenderer.on('quick:request', async (_event, msg) => {
+        let result
+        try { result = await handler(msg) } catch (err) { result = { ok: false, error: err?.message || 'Failed' } }
+        ipcRenderer.send('quick:response', msg.id, result)
+      })
+      return () => ipcRenderer.removeAllListeners('quick:request')
     },
     onBubbleDisabled: (callback) => {
       ipcRenderer.removeAllListeners('quick:bubbleDisabled')
@@ -103,6 +106,8 @@ contextBridge.exposeInMainWorld('api', {
     moveTo: (x, y) => ipcRenderer.send('quick:moveTo', x, y),
     dragEnd: () => ipcRenderer.invoke('quick:dragEnd'),
     submit: (payload) => ipcRenderer.invoke('quick:submit', payload),
+    today: () => ipcRenderer.invoke('quick:today'),
+    setStatus: (id, status) => ipcRenderer.invoke('quick:setStatus', id, status),
   },
 
   // Platform info

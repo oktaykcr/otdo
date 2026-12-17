@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { CheckSquare, StickyNote, X, AppWindow } from 'lucide-react'
+import { CheckSquare, StickyNote, X, AppWindow, ListTodo } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
-import { TODO_PRIORITY } from '../../lib/todoStatus'
+import { TODO_PRIORITY, TODO_STATUS } from '../../lib/todoStatus'
 
 const api = window.api?.quickAdd
+const KINDS = [['todo', 'Todo', CheckSquare], ['note', 'Note', StickyNote], ['today', 'Today', ListTodo]]
 
 // Rendered in the always-on-top windows: #/quick/bubble (draggable icon) and #/quick/panel (quick-add form).
 export default function QuickAddWindow() {
@@ -14,8 +15,10 @@ export default function QuickAddWindow() {
   const [priority, setPriority] = useState('medium')
   const [text, setText] = useState('')
   const [flash, setFlash] = useState('')
+  const [today, setToday] = useState(null)
   const inputRef = useRef(null)
   const drag = useRef(null)
+  const busy = useRef(false)
 
   useEffect(() => {
     document.documentElement.style.background = 'transparent'
@@ -29,9 +32,23 @@ export default function QuickAddWindow() {
     setTimeout(() => inputRef.current?.focus(), 30)
   }, [mode, shownAt])
 
+  useEffect(() => {
+    if (mode !== 'panel' || kind !== 'today') return
+    api.today().then(r => (r?.ok ? setToday(r.todos) : setFlash(r?.error || 'Could not load')))
+  }, [mode, kind, shownAt])
+
+  const setStatus = async (todo, status) => {
+    const r = await api.setStatus(todo.id, status)
+    if (r?.ok) setToday(r.todos)
+    else setFlash(r?.error || 'Could not update')
+  }
+
   const submit = async () => {
-    if (!text.trim()) return
+    if (!text.trim() || kind === 'today' || busy.current) return
+    busy.current = true // a second Enter while waiting would add the same text twice
+    setFlash('Adding…')
     const result = await api.submit({ kind, text, priority })
+    busy.current = false
     if (result?.ok) {
       setText('')
       setFlash(kind === 'todo' ? 'Todo added' : 'Added to note')
@@ -41,16 +58,26 @@ export default function QuickAddWindow() {
   }
 
   const onKeyDown = (e) => {
-    if (e.key === 'Escape') api.close()
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       submit()
     }
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault()
-      setKind(k => (k === 'todo' ? 'note' : 'todo'))
-    }
   }
+
+  // Window-level so Esc and Cmd+K also work on the Today tab, where nothing has focus.
+  useEffect(() => {
+    if (mode !== 'panel') return
+    const onKey = (e) => {
+      if (e.key === 'Escape') api.close()
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setFlash('')
+        setKind(k => KINDS[(KINDS.findIndex(([v]) => v === k) + 1) % KINDS.length][0])
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mode])
 
   // Manual drag so a short press still counts as a click on the bubble.
   const onPointerDown = (e) => {
@@ -97,14 +124,14 @@ export default function QuickAddWindow() {
         <div className="flex items-center gap-2">
           <AppLogo size={18} />
           <span className="text-body-sm font-semibold text-text flex-1 truncate">
-            {format(new Date(), 'MMM d, yyyy')}
+            {format(new Date(), 'MMM d')}
           </span>
           <div className="flex rounded-lg border border-border overflow-hidden text-label">
-            {[['todo', 'Todo', CheckSquare], ['note', 'Note', StickyNote]].map(([k, label, Icon]) => (
+            {KINDS.map(([k, label, Icon]) => (
               <button
                 key={k}
                 type="button"
-                onClick={() => { setKind(k); inputRef.current?.focus() }}
+                onClick={() => { setKind(k); setFlash(''); inputRef.current?.focus() }}
                 className={`flex items-center gap-1 px-2 py-1 transition-colors ${
                   kind === k ? 'bg-accent text-white' : 'text-text-muted hover:bg-surface2'
                 }`}
@@ -120,34 +147,86 @@ export default function QuickAddWindow() {
             <X size={14} />
           </button>
         </div>
-        <textarea
-          ref={inputRef}
-          value={text}
-          onChange={e => { setText(e.target.value); setFlash('') }}
-          onKeyDown={onKeyDown}
-          placeholder={kind === 'todo' ? 'New todo for today…' : 'Note for today…'}
-          className="flex-1 w-full resize-none bg-surface2 border border-border rounded-lg px-3 py-2 text-body-md text-text
-                     placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-accent"
-        />
-        <div className="flex items-center gap-2 text-label">
-          {kind === 'todo' && Object.entries(TODO_PRIORITY).map(([p, cfg]) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setPriority(p)}
-              className={`px-2 py-0.5 rounded-md capitalize border transition-colors ${
-                priority === p ? 'text-white border-transparent' : 'text-text-faint border-border hover:bg-surface2'
-              }`}
-              style={priority === p ? { backgroundColor: cfg.color } : undefined}
-            >
-              {p}
-            </button>
-          ))}
-          <span className="flex-1 text-right text-text-faint truncate">
-            {flash || 'Enter to add · Shift+Enter new line · Esc close'}
-          </span>
-        </div>
+        {kind === 'today' ? (
+          <TodayList todos={today} onStatus={setStatus} flash={flash} />
+        ) : (
+          <>
+          <textarea
+            ref={inputRef}
+            value={text}
+            onChange={e => { setText(e.target.value); setFlash('') }}
+            onKeyDown={onKeyDown}
+            placeholder={kind === 'todo' ? 'New todo for today…' : 'Note for today…'}
+            className="flex-1 w-full resize-none bg-surface2 border border-border rounded-lg px-3 py-2 text-body-md text-text
+                       placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+          <div className="flex items-center gap-2 text-label">
+            {kind === 'todo' && Object.entries(TODO_PRIORITY).map(([p, cfg]) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPriority(p)}
+                className={`px-2 py-0.5 rounded-md capitalize border transition-colors ${
+                  priority === p ? 'text-white border-transparent' : 'text-text-faint border-border hover:bg-surface2'
+                }`}
+                style={priority === p ? { backgroundColor: cfg.color } : undefined}
+              >
+                {p}
+              </button>
+            ))}
+            <span className="flex-1 text-right text-text-faint truncate">
+              {flash || 'Enter to add · Shift+Enter new line · Esc close'}
+            </span>
+          </div>
+          </>
+        )}
       </div>
+    </div>
+  )
+}
+
+const STATUS_CYCLE = Object.keys(TODO_STATUS)
+
+// Today's calendar-note todos: the checkbox toggles done, the status badge cycles through all statuses.
+function TodayList({ todos, onStatus, flash }) {
+  if (!todos) return <p className="flex-1 text-label text-text-faint p-2">Loading…</p>
+  return (
+    <div className="flex-1 min-h-0 flex flex-col gap-1">
+      <div className="flex-1 min-h-0 overflow-y-auto rounded-lg bg-surface2 border border-border divide-y divide-border">
+        {todos.length === 0 && <p className="text-label text-text-faint p-3">No todos in today's note yet.</p>}
+        {todos.map(t => {
+          const done = t.status === 'done'
+          return (
+            <div key={t.id} className="flex items-center gap-2 px-2 py-1.5">
+              <button
+                type="button"
+                title={done ? 'Mark pending' : 'Mark done'}
+                onClick={() => onStatus(t, done ? 'pending' : 'done')}
+                className="w-4 h-4 flex-none rounded border border-border flex items-center justify-center hover:border-accent"
+                style={done ? { backgroundColor: TODO_STATUS.done.accent, borderColor: 'transparent' } : undefined}
+              >
+                {done && <span className="text-white text-[10px] leading-none">✓</span>}
+              </button>
+              <span
+                className="w-1.5 h-1.5 rounded-full flex-none"
+                style={{ backgroundColor: TODO_PRIORITY[t.priority]?.color || TODO_PRIORITY.medium.color }}
+              />
+              <span className={`flex-1 truncate text-body-sm ${TODO_STATUS[t.status]?.title || 'text-text'}`}>
+                {t.title || 'Untitled'}
+              </span>
+              <button
+                type="button"
+                title="Change status"
+                onClick={() => onStatus(t, STATUS_CYCLE[(STATUS_CYCLE.indexOf(t.status) + 1) % STATUS_CYCLE.length])}
+                className={`px-1.5 py-0.5 rounded-md text-[10px] flex-none ${TODO_STATUS[t.status]?.badge || ''}`}
+              >
+                {TODO_STATUS[t.status]?.label || t.status}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      {flash && <p className="text-label text-text-faint truncate">{flash}</p>}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import Block from './blocks/Block'
 import SlashMenu from './SlashMenu'
+import { saveNoteImage } from '../../lib/noteImages'
 import { newBlock, getNumberedListIndex, createDefaultTable, insertMarkdownPaste, serializeBlocks, matchMarkdownShortcut } from '../../lib/blocks'
 import {
   normalizeBlockRange,
@@ -300,6 +301,25 @@ export default function BlockEditor({
     return true
   }, [blocks, onChange, focusBlock])
 
+  // Pasted image: saved under the notes folder, inserted as an image block plus a paragraph to keep typing in.
+  const handlePasteImage = useCallback(async (idx, file) => {
+    let src
+    try {
+      src = await saveNoteImage(file)
+    } catch (err) {
+      console.error('[OTDO] Could not paste image:', err)
+      return
+    }
+    const current = blocksRef.current || []
+    const anchor = current[idx]
+    const replace = anchor?.type === 'p' && !anchor.content.trim()
+    const inserted = [newBlock('image', '', { src }), newBlock('p')]
+    const next = [...current.slice(0, replace ? idx : idx + 1), ...inserted, ...current.slice(idx + 1)]
+    setLineSelection(null)
+    onChange(next)
+    focusBlock((replace ? idx : idx + 1) + 1, 'start')
+  }, [onChange, focusBlock])
+
   const deleteBlock = useCallback((idx) => {
     setLineSelection(null)
     if (blocks.length === 1) {
@@ -547,6 +567,7 @@ export default function BlockEditor({
                 onPasteMarkdown={(start, end, text) =>
                   handlePasteMarkdown(sourceBlockIdx, start, end, text)
                 }
+                onPasteImage={file => handlePasteImage(sourceBlockIdx, file)}
                 activeNoteId={activeNoteId}
                 onOpenNote={onOpenNote}
               />

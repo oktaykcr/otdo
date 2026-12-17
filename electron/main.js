@@ -259,12 +259,12 @@ function loadRenderer(win, hash = '') {
 // ─── Quick add: floating bubble + global shortcut ─────────────────────────
 // Two fixed-size windows: resizing a transparent window on macOS leaves an opaque background.
 const QUICK_BUBBLE = 56
-const QUICK_PANEL = { width: 380, height: 200 }
+const QUICK_PANEL = { width: 380, height: 240 }
 let bubbleWindow = null
 let panelWindow = null
 let quickConfig = { bubble: false, shortcut: '' }
 let quickRendererReady = false
-let quickQueue = []
+const quickPending = new Map() // request id -> { msg, sent, resolve }
 let isQuitting = false
 
 function clampToWorkArea(x, y, w, h) {
@@ -402,11 +402,27 @@ function applyQuickConfig(cfg = {}) {
   return shortcutOk ? { ok: true } : { ok: false, error: 'Shortcut is invalid or used by another app' }
 }
 
-// Adds go through the main window's stores; queue them until it has loaded.
-function deliverQuickAdds() {
+// Quick requests are answered by the main window's stores; hold them until its renderer is ready.
+function requestMain(type, payload) {
+  return new Promise(resolve => {
+    const id = crypto.randomUUID()
+    const timer = setTimeout(() => {
+      quickPending.delete(id)
+      resolve({ ok: false, error: 'OTDO did not respond' })
+    }, 20000)
+    quickPending.set(id, { msg: { id, type, payload }, sent: false, resolve: r => { clearTimeout(timer); resolve(r) } })
+    if (!mainWindow) createWindow()
+    flushQuickRequests()
+  })
+}
+
+function flushQuickRequests() {
   if (!mainWindow || !quickRendererReady) return
-  for (const payload of quickQueue) mainWindow.webContents.send('quick:add', payload)
-  quickQueue = []
+  for (const p of quickPending.values()) {
+    if (p.sent) continue
+    p.sent = true
+    mainWindow.webContents.send('quick:request', p.msg)
+  }
 }
 
 ipcMain.handle('quick:configure', (_e, cfg) => applyQuickConfig(cfg))
@@ -437,17 +453,28 @@ ipcMain.handle('quick:dragEnd', () => {
 })
 ipcMain.handle('quick:rendererReady', () => {
   quickRendererReady = true
-  deliverQuickAdds()
+  flushQuickRequests()
+})
+ipcMain.on('quick:response', (e, id, result) => {
+  if (e.sender !== mainWindow?.webContents) return
+  const p = quickPending.get(id)
+  if (!p) return
+  quickPending.delete(id)
+  p.resolve(result && typeof result === 'object' ? result : { ok: false })
 })
 ipcMain.handle('quick:submit', (_e, payload) => {
   const kind = payload?.kind === 'note' ? 'note' : 'todo'
   const text = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 5000) : ''
   const priority = ['high', 'medium', 'low'].includes(payload?.priority) ? payload.priority : 'medium'
   if (!text) return { ok: false, error: 'Empty' }
-  quickQueue.push({ kind, text, priority })
-  if (!mainWindow) createWindow()
-  deliverQuickAdds()
-  return { ok: true }
+  return requestMain('add', { kind, text, priority })
+})
+ipcMain.handle('quick:today', () => requestMain('today'))
+ipcMain.handle('quick:setStatus', (_e, id, status) => {
+  if (typeof id !== 'string' || !['pending', 'in-progress', 'done', 'cancelled'].includes(status)) {
+    return { ok: false, error: 'Invalid status' }
+  }
+  return requestMain('setStatus', { id, status })
 })
 
 app.whenReady().then(async () => {
@@ -491,9 +518,9 @@ ipcMain.handle('store:delete', (_e, key) => store.delete(key))
 ipcMain.handle('store:getAll', () => store.store)
 
 // ─── IPC: File System ─────────────────────────────────────────────────────
-ipcMain.handle('fs:readFile', async (_e, filePath) => {
+ipcMain.handle('fs:readFile', async (_e, filePath, opts = {}) => {
   try {
-    return { ok: true, data: fs.readFileSync(filePath, 'utf-8') }
+    return { ok: true, data: fs.readFileSync(filePath, opts?.encoding === 'base64' ? 'base64' : 'utf-8') }
   } catch (err) {
     return { ok: false, error: err.message }
   }
