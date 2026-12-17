@@ -51,7 +51,7 @@ npm run icons:mac         # Generate build/icon.icns
 ```js
 window.api.store.get/set/delete/getAll
 window.api.fs.readFile/writeFile/listDir/mkdir/deleteFile/exists/rename
-// writeFile(path, content, { encoding: 'base64' }) for binary export
+// writeFile/readFile(path, …, { encoding: 'base64' }) for binary files
 window.api.dialog.openDirectory()
 window.api.dialog.saveFile(opts)
 window.api.notify(title, body)
@@ -65,8 +65,8 @@ window.api.oauth.googleDriveConnect(creds)
 window.api.oauth.googleDriveCancel()
 window.api.dock.setBadge(count)
 window.api.shell.openExternal(url)
-window.api.quickAdd.configure/ready/onAdd            // main window
-window.api.quickAdd.getMode/onMode/open/close/moveTo/dragEnd/submit  // quick window
+window.api.quickAdd.configure/ready/onRequest        // main window
+window.api.quickAdd.onMode/open/close/openMain/menu/moveTo/dragEnd/submit/today/setStatus  // quick window
 window.api.platform / isElectron
 ```
 
@@ -142,8 +142,9 @@ Free-form `#tags` on notes are separate from these color labels.
 - Delete → soft delete (`deletedAt` + move under `.otdo-trash`); restore / permanent delete / empty trash in Sidebar
 - Retention: settings `trashRetentionDays` (7|14|30|60, default 14); `purgeExpiredTrash` on init
 - Todo blocks in markdown link via `<!--todo:uuid-->`
+- Pasted images: `src/lib/noteImages.js` saves to `notesPath/.otdo-assets/<uuid>.<ext>`; image block = `![alt](.otdo-assets/…)` line; only that folder is read back (base64 via `fs.readFile(path, { encoding: 'base64' })`)
 - `noteStore.writeNoteContent` / `appendToNote` change a note without opening it; open editors reload via `noteRevs`
-- Quick add (bubble / global shortcut): quick window → `quick:submit` → main queues → main window `quick:add` → `src/lib/quickAdd.js` appends to today's calendar note
+- Quick add (bubble / global shortcut): quick window → `quick:submit|today|setStatus` → main `requestMain` (held until the main renderer is ready) → `quick:request` → `src/lib/quickAdd.js` `handleQuickRequest` (serialized) → `quick:response` back to the quick window
 
 ## Todo Status Flow
 `pending` → `in-progress` → `done` (or `cancelled`)

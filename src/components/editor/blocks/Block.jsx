@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import TodoBlock from './TodoBlock'
 import CodeBlock from './CodeBlock'
 import TableBlock from './TableBlock'
+import ImageBlock from './ImageBlock'
 import InlineMarkdown from '../InlineMarkdown'
 import InlineFormatToolbar from '../InlineFormatToolbar'
 import LinkEditPopover from '../LinkEditPopover'
@@ -10,6 +11,7 @@ import { applyInlineFormat, getSelectionFormats, hasInlineFormatting, replaceLin
 import { normalizeLinkUrl } from '../../../lib/openExternalLink'
 import { findActiveMentionTrigger, buildNoteMentionMarkdown } from '../../../lib/noteMentions'
 import { getTextareaCaretClientRect } from '../../../lib/caretPosition'
+import { isPastableImage } from '../../../lib/noteImages'
 
 const BLOCK_TYPE_STYLES = {
   p:        'text-[1em] text-text leading-relaxed',
@@ -44,6 +46,7 @@ export default function Block({
   onArrowDown,
   onTypeChange,
   onPasteMarkdown,
+  onPasteImage,
   focused,
   onFocus,
   cursorAt = 'end',
@@ -264,6 +267,12 @@ export default function Block({
   }, [onFocus])
 
   const handlePaste = useCallback((e) => {
+    const image = [...(e.clipboardData?.files || [])].find(isPastableImage)
+    if (image && onPasteImage) {
+      e.preventDefault()
+      onPasteImage(image)
+      return
+    }
     if (!onPasteMarkdown) return
     const text = e.clipboardData?.getData('text/plain')
     if (text == null) return
@@ -272,13 +281,13 @@ export default function Block({
     const end = ta?.selectionEnd ?? start
     const handled = onPasteMarkdown(start, end, text)
     if (handled) e.preventDefault()
-  }, [onPasteMarkdown])
+  }, [onPasteMarkdown, onPasteImage])
 
   const showFormattedPreview = !focused && block.content && (searchHit || hasInlineFormatting(block.content))
 
   useEffect(() => {
     if (!focused) return
-    if (block.type === 'divider' || block.type === 'todo' || block.type === 'code' || block.type === 'table') return
+    if (['divider', 'todo', 'code', 'table', 'image'].includes(block.type)) return
 
     requestAnimationFrame(() => {
       const ta = ref.current
@@ -300,7 +309,7 @@ export default function Block({
 
   useEffect(() => {
     if (!searchSelectRange || searchSelectRange.field !== 'content') return
-    if (block.type === 'divider' || block.type === 'todo' || block.type === 'code' || block.type === 'table') return
+    if (['divider', 'todo', 'code', 'table', 'image'].includes(block.type)) return
     const el = ref.current
     if (!el) return
     el.focus()
@@ -345,6 +354,20 @@ export default function Block({
         onDelete={onDelete}
         focused={focused}
         onFocus={onFocus}
+        onEnter={onEnter}
+        onArrowUp={onArrowUp}
+        onArrowDown={onArrowDown}
+      />
+    )
+  }
+
+  if (block.type === 'image') {
+    return (
+      <ImageBlock
+        block={block}
+        focused={focused}
+        onFocus={onFocus}
+        onDelete={onDelete}
         onEnter={onEnter}
         onArrowUp={onArrowUp}
         onArrowDown={onArrowDown}
