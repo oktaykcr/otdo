@@ -4,6 +4,8 @@ import { format } from 'date-fns'
 import { getTagStyle, normalizeTag } from '../../lib/noteTags'
 import { needsReminderWeekday, needsReminderDatetime, reminderWeekdayLabel } from '../../lib/reminderTypes'
 import NoteReminderModal from './NoteReminderModal'
+import { compileSearch, findRanges } from '../../lib/editorSearch'
+import useEditorSearchStore from '../../store/editorSearchStore'
 
 function TagPill({ tag, highlighted, active, onRemove, onRename }) {
   const [editing, setEditing] = useState(false)
@@ -138,7 +140,8 @@ export default function NoteTagsBar({
     if (adding) addInputRef.current?.focus()
   }, [adding])
 
-  const q = searchQuery.trim().toLowerCase()
+  const searchOptions = useEditorSearchStore()
+  const searchRe = compileSearch(searchQuery, searchOptions)
 
   const commitAdd = () => {
     const normalized = normalizeTag(newTag)
@@ -158,7 +161,7 @@ export default function NoteTagsBar({
           <TagPill
             key={tag}
             tag={tag}
-            highlighted={q && tag.includes(q)}
+            highlighted={!!searchRe && findRanges(tag, searchRe).length > 0}
             active={activeTagIdx === idx}
             onRemove={onRemove}
             onRename={onRename}

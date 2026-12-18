@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { subscribeWithSelector } from 'zustand/middleware'
 import { enrichTodoPatch, nowISO, syncTodoReminder } from '../lib/todoStatus'
 import { applyLongTitleDescription } from '../lib/todoTitle'
+import { nextRecurrenceDate } from '../lib/todoNaturalDate'
 import { shouldShowTodo } from '../lib/todoVisibility'
 import useSettingsStore from './settingsStore'
 import useNotificationStore from './notificationStore'
@@ -77,6 +78,7 @@ const useTodoStore = create(
         cancelDate: data.cancelDate || null,
         completedAt: null,
         reminder: data.reminder || null,
+        recurrence: data.recurrence || null,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       }
@@ -95,6 +97,9 @@ const useTodoStore = create(
     updateTodo: async (id, data) => {
       const existing = get().todos.find(t => t.id === id)
       const patch = enrichTodoPatch(existing, data)
+      // Completing a repeating todo hands the repeat over to a fresh copy (once, even if toggled again).
+      const repeat = patch.status === 'done' && existing?.status !== 'done' && existing?.recurrence
+      if (repeat) patch.recurrence = null
 
       if (data.title !== undefined || data.description !== undefined) {
         const applied = applyLongTitleDescription({
@@ -137,6 +142,8 @@ const useTodoStore = create(
         await useNoteStore.getState().refreshRemindersForTodo(id)
       }
 
+      if (repeat) await get().spawnNextOccurrence(existing)
+
       if (updated) {
         const gamification = useGamificationStore.getState()
         if (patch.status === 'done' && existing?.status !== 'done') {
@@ -151,6 +158,31 @@ const useTodoStore = create(
           await gamification.awardReminderSet('todo', id)
         }
       }
+    },
+
+    // Next copy of a repeating todo, placed in the next day's calendar note (or the same note).
+    spawnNextOccurrence: async (prev) => {
+      const due = nextRecurrenceDate(prev.dueDate, prev.recurrence)
+      if (!due) return null
+      const shift = prev.dueDate ? due - new Date(prev.dueDate) : 0
+      const reminder = prev.reminder?.enabled && prev.reminder.type === 'once' && prev.reminder.at
+        ? { ...prev.reminder, at: new Date(new Date(prev.reminder.at).getTime() + shift).toISOString() }
+        : prev.reminder?.type && prev.reminder.type !== 'once' ? prev.reminder : null
+      const next = await get().addTodo({
+        title: prev.title,
+        description: prev.description,
+        priority: prev.priority,
+        tag: prev.tag,
+        dueDate: due.toISOString(),
+        recurrence: prev.recurrence,
+        reminder,
+      })
+      // A recurring reminder already repeats on its own; keep it on the new copy only.
+      if (reminder && prev.reminder?.type !== 'once') {
+        await get().updateTodo(prev.id, { reminder: { ...prev.reminder, enabled: false } })
+      }
+      await useNoteStore.getState().placeRecurringTodo(prev.id, next)
+      return next
     },
 
     deleteTodo: async (id) => {

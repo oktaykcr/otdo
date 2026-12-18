@@ -842,6 +842,56 @@ const useNoteStore = create((set, get) => {
     return index
   },
 
+  // Next copy of a repeating todo: day notes hand it to the calendar note of its due day.
+  placeRecurringTodo: async (prevTodoId, todo) => {
+    const source = (await get().getTodoNoteIndex()).get(prevTodoId)
+    const target = !source || source.calendarDate
+      ? await get().ensureCalendarNote(new Date(todo.dueDate))
+      : source
+    return get().appendToNote(target.id, [`- [ ] ${todo.title} <!--todo:${todo.id}-->`])
+  },
+
+  // Open todos left in earlier day notes and not yet linked from the note for `date`.
+  findCarryOverTodos: async (date = new Date()) => {
+    const state = get()
+    const todayKey = toCalendarDateKey(date)
+    const today = state.notes.find(n => n.calendarDate === todayKey && !isNoteTrashed(n))
+    const inToday = today ? extractTodoIdsFromMarkdown(await readStoredNoteContent(today, state)) : new Set()
+    const open = new Map(useTodoStore.getState().todos
+      .filter(t => t.status === 'pending' || t.status === 'in-progress')
+      .map(t => [t.id, t]))
+    const found = []
+    const seen = new Set(inToday)
+    const earlier = state.notes
+      .filter(n => n.calendarDate && n.calendarDate < todayKey && !isNoteTrashed(n))
+      .sort((a, b) => a.calendarDate.localeCompare(b.calendarDate))
+    for (const note of earlier) {
+      for (const id of extractTodoIdsFromMarkdown(await readStoredNoteContent(note, state))) {
+        if (seen.has(id) || !open.has(id)) continue
+        seen.add(id)
+        found.push({ todo: open.get(id), note })
+      }
+    }
+    return found
+  },
+
+  // Moves todo lines out of their old day notes into the target note (same todo ids, status kept).
+  carryOverTodos: async (targetNoteId, items) => {
+    const bySource = new Map()
+    for (const { todo, note } of items) {
+      if (!bySource.has(note.id)) bySource.set(note.id, new Set())
+      bySource.get(note.id).add(todo.id)
+    }
+    const appended = await get().appendToNote(targetNoteId, items.map(({ todo }) => `- [ ] ${todo.title} <!--todo:${todo.id}-->`))
+    if (!appended?.ok) return appended
+    for (const [noteId, ids] of bySource) {
+      const content = await get().readNoteContent(noteId)
+      const kept = content.split('\n').filter(l => ![...ids].some(id => l.includes(`<!--todo:${id}-->`)))
+      await get().writeNoteContent(noteId, kept.join('\n'))
+    }
+    return { ok: true, count: items.length }
+  },
+
   moveTodoToNote: async (todoId, title, targetNoteId) => {
     return get().appendToNote(targetNoteId, [`- [ ] ${title} <!--todo:${todoId}-->`])
   },

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Search, Cloud, HardDrive, Plus, Pin, Bell, AlertCircle } from 'lucide-react'
+import { Search, Cloud, HardDrive, Plus, Pin, Bell, AlertCircle, FileText } from 'lucide-react'
 import useNoteStore from '../../store/noteStore'
 import useQuickReminderStore from '../../store/quickReminderStore'
 import { getNoteIcon } from '../../lib/noteIcons'
@@ -8,6 +8,8 @@ import { noteMatchesSearchQuery } from '../../lib/noteTags'
 import { isMac } from '../../lib/platform'
 import { isRemindQuery, parseRemindCommand } from '../../lib/remindCommandParser'
 import NewNoteModal from '../notes/NewNoteModal'
+import { findContentMatches } from '../../lib/noteContentSearch'
+import { isCanvasNote } from '../../lib/noteCanvas'
 
 const NEW_NOTE_ACTIONS = [
   {
@@ -43,6 +45,23 @@ export default function CommandPalette() {
   const notes = useNoteStore(s => s.notes)
   const openNote = useNoteStore(s => s.openNote)
   const addQuickReminder = useQuickReminderStore(s => s.addQuickReminder)
+  const [contents, setContents] = useState(() => new Map())
+
+  // Note bodies are read once per opening, so typing searches them without disk reads.
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    ;(async () => {
+      const { notes: all, readNoteContent } = useNoteStore.getState()
+      const map = new Map()
+      for (const n of all) {
+        if (n.deletedAt || isCanvasNote(n)) continue
+        map.set(n.id, await readNoteContent(n.id))
+      }
+      if (alive) setContents(map)
+    })()
+    return () => { alive = false }
+  }, [open])
 
   const remindParsed = useMemo(() => {
     if (!isRemindQuery(query)) return null
@@ -75,8 +94,13 @@ export default function CommandPalette() {
       })
       .map(note => ({ kind: 'note', note }))
 
-    return [...actions, ...noteItems]
-  }, [notes, query, remindParsed])
+    const named = new Set(noteItems.map(i => i.note.id))
+    const contentItems = findContentMatches(
+      notes.filter(n => !n.deletedAt && !named.has(n.id)), contents, q
+    ).map(m => ({ kind: 'content', ...m }))
+
+    return [...actions, ...noteItems, ...contentItems]
+  }, [notes, query, remindParsed, contents])
 
   const close = useCallback(() => setOpen(false), [])
 
@@ -104,7 +128,12 @@ export default function CommandPalette() {
     }
     close()
     await openCreatedNote(item.note)
-  }, [close, openCreatedNote, addQuickReminder, location.pathname, navigate])
+    // Content hit: open the find widget on the searched text.
+    if (item.kind === 'content') {
+      const q = query.trim()
+      setTimeout(() => window.dispatchEvent(new CustomEvent('otdo:find', { detail: q })), 150)
+    }
+  }, [query, close, openCreatedNote, addQuickReminder, location.pathname, navigate])
 
   useEffect(() => {
     const onGlobalKey = (e) => {
@@ -144,7 +173,7 @@ export default function CommandPalette() {
   const shortcutLabel = isMac ? '⌘⇧P' : 'Ctrl+Shift+P'
   const placeholder = remindParsed
     ? 'remind 15:00 … · remind next monday …'
-    : 'Search notes, create, or remind…'
+    : 'Search notes and their text, create, or remind…'
 
   return (
     <>
@@ -251,6 +280,34 @@ export default function CommandPalette() {
                           <div className="text-label text-text-faint truncate">{action.desc}</div>
                         </div>
                         <Plus size={14} className="text-text-faint flex-none" />
+                      </button>
+                    )
+                  }
+
+                  if (item.kind === 'content') {
+                    const { note, snippet } = item
+                    return (
+                      <button
+                        key={`content-${note.id}`}
+                        type="button"
+                        data-cmd-idx={idx}
+                        onMouseEnter={() => setActiveIdx(idx)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => selectItem(item)}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+                          isActive ? 'bg-accent/15' : 'hover:bg-surface2'
+                        }`}
+                      >
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none ${
+                          isActive ? 'bg-accent text-white' : 'bg-surface2 text-text-muted'
+                        }`}>
+                          <FileText size={15} strokeWidth={1.75} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-body-sm text-text leading-tight truncate">{note.name}</div>
+                          <div className="text-label text-text-faint truncate">{snippet}</div>
+                        </div>
+                        <span className="text-label text-text-faint flex-none">in text</span>
                       </button>
                     )
                   }

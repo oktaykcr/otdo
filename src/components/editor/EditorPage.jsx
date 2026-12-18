@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
-import { Download, Save, Loader, Cloud, FileCode2, CheckSquare, Trash2, Copy } from 'lucide-react'
+import { Download, Save, Loader, Cloud, FileCode2, CheckSquare, Trash2, Copy, Search } from 'lucide-react'
 import EditorWorkspace from './EditorWorkspace'
 import EditorSearchBar from './EditorSearchBar'
 import EditorTodoControls from './EditorTodoControls'
@@ -14,7 +14,8 @@ import CanvasExportModal from '../canvas/CanvasExportModal'
 import { isPersistBusy, editorActionLabel } from '../../lib/notePersistStatus'
 import { parseBlocks } from '../../lib/blocks'
 import { countNoteTodoBlocks } from '../../lib/noteTodoView'
-import { findEditorMatches } from '../../lib/editorSearch'
+import { findEditorMatches, isInvalidSearch } from '../../lib/editorSearch'
+import useEditorSearchStore from '../../store/editorSearchStore'
 import { isMac } from '../../lib/platform'
 import { getActiveTabNoteId } from '../../lib/editorTabs'
 import { EDITOR_TOOLBAR_HEIGHT, MAC_TITLEBAR_HEIGHT } from '../../lib/editorLayout'
@@ -56,6 +57,8 @@ export default function EditorPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [matchIndex, setMatchIndex] = useState(0)
   const [searchNavigate, setSearchNavigate] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const [replaceOpen, setReplaceOpen] = useState(false)
   const searchInputRef = useRef(null)
   const selectionApiRef = useRef(null)
   const todos = useTodoStore(s => s.todos)
@@ -87,6 +90,7 @@ export default function EditorPage() {
     setSearchQuery('')
     setMatchIndex(0)
     setSearchNavigate(false)
+    setFindOpen(false)
     if (isCanvas) setShowSource(false)
   }, [activeTabNoteId, isCanvas])
 
@@ -105,11 +109,12 @@ export default function EditorPage() {
     [searchBlocks, isCanvas]
   )
 
+  const searchOptions = useEditorSearchStore()
   const matches = useMemo(
     () => (!isCanvas && searchQuery.trim()
-      ? findEditorMatches(searchBlocks, searchQuery, todos, activeNote?.tags || [])
+      ? findEditorMatches(searchBlocks, searchQuery, todos, activeNote?.tags || [], searchOptions)
       : []),
-    [searchBlocks, searchQuery, todos, activeNote?.tags, isCanvas]
+    [searchBlocks, searchQuery, todos, activeNote?.tags, isCanvas, searchOptions]
   )
 
   const goNextMatch = useCallback(() => {
@@ -128,16 +133,11 @@ export default function EditorPage() {
     })
   }, [matches.length])
 
-  const clearSearch = useCallback(() => {
+  const closeFind = useCallback(() => {
+    setFindOpen(false)
     setSearchQuery('')
     setMatchIndex(0)
     setSearchNavigate(false)
-  }, [])
-
-  const blurSearchInput = useCallback(() => {
-    if (document.activeElement === searchInputRef.current) {
-      searchInputRef.current.blur()
-    }
   }, [])
 
   useEffect(() => {
@@ -185,16 +185,30 @@ export default function EditorPage() {
 
   useEffect(() => {
     const h = (e) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key !== 'f') return
+      // ⌘F find · ⌘⌥F (Ctrl+H on Windows/Linux) find + replace, like VS Code
+      const withReplace = (e.metaKey || e.ctrlKey) && ((e.altKey && e.code === 'KeyF') || (!isMac && e.ctrlKey && e.key === 'h'))
+      if (!withReplace && (!(e.metaKey || e.ctrlKey) || e.key !== 'f')) return
       e.preventDefault()
       e.stopPropagation()
       if (!activeTabNoteId || isCanvasNote(useNoteStore.getState().notes.find(n => n.id === activeTabNoteId))) return
+      setFindOpen(true)
+      if (withReplace) setReplaceOpen(true)
       searchInputRef.current?.focus()
       searchInputRef.current?.select()
     }
     document.addEventListener('keydown', h, true)
     return () => document.removeEventListener('keydown', h, true)
   }, [activeTabNoteId])
+
+  // Command palette "in text" hits open the find widget on the searched text.
+  useEffect(() => {
+    const h = (e) => {
+      setFindOpen(true)
+      setSearchQuery(String(e.detail || ''))
+    }
+    window.addEventListener('otdo:find', h)
+    return () => window.removeEventListener('otdo:find', h)
+  }, [])
 
   useEffect(() => {
     const h = (e) => {
@@ -271,19 +285,6 @@ export default function EditorPage() {
           )}
 
           <div className="flex-1 min-w-0 flex items-center gap-2.5">
-            {!isCanvas && (
-              <EditorSearchBar
-                query={searchQuery}
-                onQueryChange={setSearchQuery}
-                matchCount={matches.length}
-                matchIndex={matchIndex}
-                onNext={goNextMatch}
-                onPrev={goPrevMatch}
-                onClear={clearSearch}
-                inputRef={searchInputRef}
-                disabled={!activeTabNoteId}
-              />
-            )}
             {noteTodoCount > 0 && (
               <EditorTodoControls />
             )}
@@ -292,6 +293,17 @@ export default function EditorPage() {
           <div className="flex items-center gap-1 flex-none no-drag">
             {!isCanvas && (
               <>
+                <button
+                  type="button"
+                  onClick={() => (findOpen ? closeFind() : setFindOpen(true))}
+                  disabled={!activeTabNoteId}
+                  title="Find in note (⌘F)"
+                  className={`p-1.5 rounded-lg transition-all disabled:opacity-40 ${
+                    findOpen ? 'text-accent bg-accent/10' : 'text-text-faint hover:bg-surface hover:text-text'
+                  }`}
+                >
+                  <Search size={14} />
+                </button>
                 <button
                   type="button"
                   onClick={handleSelectAllLines}
@@ -378,10 +390,24 @@ export default function EditorPage() {
         </div>
       </div>
 
-      <div
-        className="flex-1 min-h-0 flex flex-col overflow-hidden"
-        onMouseDownCapture={blurSearchInput}
-      >
+      <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+        {findOpen && !isCanvas && activeTabNoteId && (
+          <EditorSearchBar
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            matchCount={matches.length}
+            matchIndex={matchIndex}
+            onNext={goNextMatch}
+            onPrev={goPrevMatch}
+            onClose={closeFind}
+            inputRef={searchInputRef}
+            options={searchOptions}
+            replaceOpen={replaceOpen}
+            onReplaceOpenChange={setReplaceOpen}
+            invalid={isInvalidSearch(searchQuery, searchOptions)}
+            onReplace={(replacement, all) => window.dispatchEvent(new CustomEvent('otdo:replace', { detail: { replacement, all } }))}
+          />
+        )}
         {showSource && activeTabNoteId && !isCanvas ? (
           <EditorSplitView
             sideWidth={sourcePanelWidth}

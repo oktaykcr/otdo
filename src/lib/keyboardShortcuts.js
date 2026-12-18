@@ -15,6 +15,9 @@ export const EMPTY_TAB_SHORTCUTS = [
 export const HELP_SHORTCUTS = [
   { description: 'Command palette', mac: '⌘⇧P', win: 'Ctrl+Shift+P' },
   { description: 'Find in note', mac: '⌘F', win: 'Ctrl+F' },
+  { description: 'Find and replace', mac: '⌘⌥F', win: 'Ctrl+H' },
+  { description: 'Find: match case / whole word / regex', mac: '⌥C / ⌥W / ⌥R', win: 'Alt+C / Alt+W / Alt+R' },
+  { description: 'Replace all (in replace box)', mac: '⌘↵', win: 'Ctrl+Enter' },
   { description: 'Save note', mac: '⌘S', win: 'Ctrl+S' },
   { description: 'Undo', mac: '⌘Z', win: 'Ctrl+Z' },
   { description: 'Redo', mac: '⌘⇧Z', win: 'Ctrl+Shift+Z' },

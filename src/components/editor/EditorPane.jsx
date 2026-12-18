@@ -2,10 +2,13 @@ import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } fr
 import BlockEditor from './BlockEditor'
 import EditorTabBar from './EditorTabBar'
 import NoteTagsBar from './NoteTagsBar'
+import CarryOverBanner from './CarryOverBanner'
 import CanvasEditor from '../canvas/CanvasEditor'
 import useNoteStore from '../../store/noteStore'
 import { parseBlocks, serializeBlocks } from '../../lib/blocks'
-import { findEditorMatches } from '../../lib/editorSearch'
+import { findEditorMatches, compileSearch, replaceOne, replaceAllIn } from '../../lib/editorSearch'
+import useEditorSearchStore from '../../store/editorSearchStore'
+import useTodoStore from '../../store/todoStore'
 import { useEditorHistory } from '../../lib/useEditorHistory'
 import AppLogo from '../common/AppLogo'
 import { buildEditorViewportStyle, buildEditorColumnStyle } from '../../lib/editorLayout'
@@ -90,12 +93,55 @@ export default function EditorPane({
     setBlocks(prev => (prev.length === 0 ? parseBlocks(draftContent) : prev))
   }, [noteId, editKey, noteDrafts, ensureNoteDraft, isCanvas])
 
+  const searchOptions = useEditorSearchStore()
   const matches = useMemo(
     () => (isActivePane && searchQuery.trim() && !isCanvas
-      ? findEditorMatches(blocks, searchQuery, todos, noteTags)
+      ? findEditorMatches(blocks, searchQuery, todos, noteTags, searchOptions)
       : []),
-    [blocks, searchQuery, todos, noteTags, isActivePane, isCanvas]
+    [blocks, searchQuery, todos, noteTags, isActivePane, isCanvas, searchOptions]
   )
+
+  // Replace from the find widget (otdo:replace): edits go through history so ⌘Z undoes them.
+  // Todo titles / descriptions live in the todo store as well, so they are updated there too.
+  useEffect(() => {
+    if (!isActivePane || isCanvas) return
+    const onReplace = async (e) => {
+      const { all, replacement } = e.detail || {}
+      const re = compileSearch(searchQuery, searchOptions)
+      if (!re || !matches.length) return
+      const updateTodo = useTodoStore.getState().updateTodo
+      const todoPatches = new Map()
+      const patchTodo = (id, patch) => todoPatches.set(id, { ...todoPatches.get(id), ...patch })
+      const next = blocks.map(b => (b.rows ? { ...b, rows: b.rows.map(r => [...r]) } : { ...b }))
+
+      const targets = all
+        ? matches.filter(m => m.blockIdx >= 0)
+        : [matches[((matchIndex % matches.length) + matches.length) % matches.length]].filter(m => m?.blockIdx >= 0)
+      if (!targets.length) return
+      const touched = new Set(targets.map(m => `${m.blockIdx}|${m.field}`))
+
+      for (const key of touched) {
+        const [bi, field] = key.split('|')
+        const block = next[Number(bi)]
+        const one = all ? null : targets[0]
+        const apply = text => (one ? replaceOne(text, one.start, one.end, re, replacement, searchOptions.regex) : replaceAllIn(text, re, replacement, searchOptions.regex))
+        if (field === 'content') {
+          block.content = apply(block.content || '')
+          if (block.type === 'todo' && block.todoId) patchTodo(block.todoId, { title: block.content })
+        } else if (field.startsWith('cell-')) {
+          const [, ri, ci] = field.split('-').map(Number)
+          block.rows[ri][ci] = apply(block.rows[ri][ci] || '')
+        } else if (field === 'description' && block.todoId) {
+          const todo = useTodoStore.getState().todos.find(t => t.id === block.todoId)
+          patchTodo(block.todoId, { description: apply(todo?.description || '') })
+        }
+      }
+      setBlocksWithHistory(next)
+      for (const [id, patch] of todoPatches) await updateTodo(id, patch)
+    }
+    window.addEventListener('otdo:replace', onReplace)
+    return () => window.removeEventListener('otdo:replace', onReplace)
+  }, [isActivePane, isCanvas, blocks, matches, matchIndex, searchQuery, searchOptions, setBlocksWithHistory])
 
   const activeMatch = isActivePane && searchNavigate && matches.length > 0
     ? matches[((matchIndex % matches.length) + matches.length) % matches.length]
@@ -235,6 +281,7 @@ export default function EditorPane({
                   pinned={!!activeNote?.pinned}
                   onPinToggle={() => updateNoteMeta(noteId, { pinned: !activeNote?.pinned })}
                 />
+                <CarryOverBanner note={activeNote} />
                 <BlockEditor
                   key={`${paneId}-${noteId}`}
                   blocks={blocks}

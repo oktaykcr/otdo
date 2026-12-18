@@ -1,8 +1,9 @@
 {
   "name": "otdo",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "OTDO - Simple Todo & Note App",
   "author": "Oktay Kocer <oktaykocer@outlook.com>",
+  "license": "MIT",
   "main": "electron/main.js",
   "private": true,
   "scripts": {

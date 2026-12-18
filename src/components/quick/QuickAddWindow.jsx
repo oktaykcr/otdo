@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { CheckSquare, StickyNote, X, AppWindow, ListTodo } from 'lucide-react'
+import { CheckSquare, StickyNote, X, AppWindow, ListTodo, Search } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
 import { TODO_PRIORITY, TODO_STATUS } from '../../lib/todoStatus'
+import { parseTodoText } from '../../lib/todoNaturalDate'
 
 const api = window.api?.quickAdd
 const KINDS = [['todo', 'Todo', CheckSquare], ['note', 'Note', StickyNote], ['today', 'Today', ListTodo]]
@@ -42,6 +43,11 @@ export default function QuickAddWindow() {
     if (r?.ok) setToday(r.todos)
     else setFlash(r?.error || 'Could not update')
   }
+
+  // Live preview of a date found in the first line, e.g. "tomorrow 15:00" -> "Due Fri, Dec 18 · 15:00".
+  const dueHint = kind === 'todo' && text.trim()
+    ? (l => (l ? `Due ${l}` : ''))(parseTodoText(text.split('\n')[0]).label)
+    : ''
 
   const submit = async () => {
     if (!text.trim() || kind === 'today' || busy.current) return
@@ -156,7 +162,7 @@ export default function QuickAddWindow() {
             value={text}
             onChange={e => { setText(e.target.value); setFlash('') }}
             onKeyDown={onKeyDown}
-            placeholder={kind === 'todo' ? 'New todo for today…' : 'Note for today…'}
+            placeholder={kind === 'todo' ? 'New todo… try "tomorrow 15:00" or "every monday"' : 'Note for today…'}
             className="flex-1 w-full resize-none bg-surface2 border border-border rounded-lg px-3 py-2 text-body-md text-text
                        placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-accent"
           />
@@ -175,7 +181,7 @@ export default function QuickAddWindow() {
               </button>
             ))}
             <span className="flex-1 text-right text-text-faint truncate">
-              {flash || 'Enter to add · Shift+Enter new line · Esc close'}
+              {flash || dueHint || 'Enter to add · Shift+Enter new line · Esc close'}
             </span>
           </div>
           </>
@@ -189,12 +195,33 @@ const STATUS_CYCLE = Object.keys(TODO_STATUS)
 
 // Today's calendar-note todos: the checkbox toggles done, the status badge cycles through all statuses.
 function TodayList({ todos, onStatus, flash }) {
+  const [query, setQuery] = useState('')
   if (!todos) return <p className="flex-1 text-label text-text-faint p-2">Loading…</p>
+  const q = query.trim().toLocaleLowerCase()
+  const shown = q ? todos.filter(t => (t.title || '').toLocaleLowerCase().includes(q)) : todos
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-1">
+      <div className="relative flex-none">
+        <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-faint pointer-events-none" />
+        <input
+          autoFocus
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => {
+            // Esc clears the search first, a second Esc closes the panel.
+            if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery('') }
+          }}
+          placeholder={`Search ${todos.length} todo${todos.length === 1 ? '' : 's'}…`}
+          aria-label="Search today's todos"
+          spellCheck={false}
+          className="w-full pl-7 pr-2 py-1 rounded-md bg-surface2 border border-border text-body-sm text-text
+                     placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-accent"
+        />
+      </div>
       <div className="flex-1 min-h-0 overflow-y-auto rounded-lg bg-surface2 border border-border divide-y divide-border">
         {todos.length === 0 && <p className="text-label text-text-faint p-3">No todos in today's note yet.</p>}
-        {todos.map(t => {
+        {todos.length > 0 && shown.length === 0 && <p className="text-label text-text-faint p-3">No todo matches “{query.trim()}”.</p>}
+        {shown.map(t => {
           const done = t.status === 'done'
           return (
             <div key={t.id} className="flex items-center gap-2 px-2 py-1.5">

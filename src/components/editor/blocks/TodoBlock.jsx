@@ -1,6 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { format, isPast, isToday } from 'date-fns'
-import { ChevronDown, ChevronUp, Trash2, Calendar, X, Flag, CalendarDays, Bell, ArrowRightLeft } from 'lucide-react'
+import { ChevronDown, ChevronUp, Trash2, Calendar, X, Flag, CalendarDays, Bell, ArrowRightLeft, Repeat } from 'lucide-react'
+import { RECURRENCE_LABELS } from '../../../lib/todoNaturalDate'
+import { compileSearch, findRanges } from '../../../lib/editorSearch'
+import useEditorSearchStore from '../../../store/editorSearchStore'
 import useTodoStore from '../../../store/todoStore'
 import useNoteStore from '../../../store/noteStore'
 import NotePickerModal from '../../notes/NotePickerModal'
@@ -59,20 +62,71 @@ function DateTimeField({ label, value, onChange }) {
 
 // Text-transparent copy of an input's text with <mark>s, layered behind the real field.
 function MatchMirror({ text, query, className = '', style, innerRef }) {
-  const q = query.trim().toLowerCase()
-  if (!q || !text) return null
+  const searchOptions = useEditorSearchStore()
+  const re = compileSearch(query, searchOptions)
+  if (!re || !text) return null
   const parts = []
-  const lower = text.toLowerCase()
   let pos = 0
-  for (let i = lower.indexOf(q); i !== -1; i = lower.indexOf(q, pos)) {
-    parts.push(text.slice(pos, i), <mark key={i} className="bg-tag-warning/45 text-transparent rounded-sm">{text.slice(i, i + q.length)}</mark>)
-    pos = i + q.length
+  for (const [start, end] of findRanges(text, re)) {
+    parts.push(text.slice(pos, start), <mark key={start} className="bg-tag-warning/45 text-transparent rounded-sm">{text.slice(start, end)}</mark>)
+    pos = end
   }
   parts.push(text.slice(pos))
   return (
     <div ref={innerRef} aria-hidden style={style}
          className={`absolute inset-0 pointer-events-none overflow-hidden text-transparent ${className}`}>
       {parts}
+    </div>
+  )
+}
+
+// Header badge that opens a small menu (priority / status) without expanding the todo.
+function BadgeMenu({ label, value, options, onPick, title, className = '', style }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', close, true)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('mousedown', close, true)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        title={title}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
+        className={`text-label px-1.5 py-0.5 rounded-md hover:brightness-125 transition ${className}`}
+        style={style}
+      >
+        {label}
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full mt-1 z-40 min-w-[7.5rem] py-1 rounded-lg bg-surface border border-border shadow-modal">
+          {options.map(o => (
+            <button
+              key={o.v}
+              type="button"
+              role="menuitemradio"
+              aria-checked={o.v === value}
+              onClick={(e) => { e.stopPropagation(); setOpen(false); if (o.v !== value) onPick(o.v) }}
+              className={`w-full flex items-center gap-2 px-2.5 py-1 text-left text-label capitalize hover:bg-surface2 ${
+                o.v === value ? 'text-text font-semibold' : 'text-text-muted'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full flex-none" style={{ backgroundColor: o.color }} />
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -218,6 +272,11 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
     await updateTodo(id, { priority: p })
   }
 
+  const setRecurrence = async (recurrence) => {
+    const id = await resolveTodoId(block.content)
+    await updateTodo(id, { recurrence })
+  }
+
   const setDateTime = async (field, localValue) => {
     const id = await resolveTodoId(block.content)
     await updateTodo(id, { [field]: fromDateTimeLocalValue(localValue) })
@@ -332,15 +391,23 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
         </div>
 
         <div className="flex items-center gap-2 flex-none">
-          <span
-            className="text-label px-1.5 py-0.5 rounded-md font-medium capitalize"
+          <BadgeMenu
+            title="Change priority"
+            className="font-medium capitalize"
             style={{ backgroundColor: cfg.bg, color: cfg.color }}
-          >
-            {priority}
-          </span>
-          <span className={`text-label px-1.5 py-0.5 rounded-md border ${statusCfg.badge}`}>
-            {statusCfg.label}
-          </span>
+            label={priority}
+            value={priority}
+            options={Object.entries(PRIORITY).map(([v, p]) => ({ v, label: v, color: p.color }))}
+            onPick={setPriority}
+          />
+          <BadgeMenu
+            title="Change status"
+            className={`border ${statusCfg.badge}`}
+            label={statusCfg.label}
+            value={status}
+            options={STATUS_OPTIONS.map(o => ({ v: o.v, label: o.label, color: o.accent }))}
+            onPick={setStatus}
+          />
           {dueDate && (
             <span
               className={`flex items-center gap-1 text-label px-1.5 py-0.5 rounded-md font-mono ${
@@ -353,11 +420,41 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
               {format(new Date(dueDate), 'MMM d, HH:mm')}
             </span>
           )}
+          {todo?.recurrence && (
+            <span
+              title={`Repeats ${todo.recurrence}: completing it adds the next one`}
+              className="flex items-center gap-1 text-label px-1.5 py-0.5 rounded-md text-accent bg-accent/10"
+            >
+              <Repeat size={10} strokeWidth={2} />
+              {RECURRENCE_LABELS[todo.recurrence]}
+            </span>
+          )}
           {todo?.reminder?.enabled && (
             <span className="flex items-center gap-0.5 text-label px-1.5 py-0.5 rounded-md text-accent bg-accent/10">
               <Bell size={10} strokeWidth={2} />
             </span>
           )}
+        </div>
+
+        <div className="flex items-center gap-0.5 flex-none">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setMoveOpen(true) }}
+            title="Move to note"
+            aria-label="Move to note"
+            className="p-1 rounded-lg text-text-faint hover:text-accent hover:bg-accent/10 transition-colors"
+          >
+            <ArrowRightLeft size={13} strokeWidth={1.75} />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); handleDelete() }}
+            title="Delete todo"
+            aria-label="Delete todo"
+            className="p-1 rounded-lg text-text-faint hover:text-tag-important hover:bg-tag-important/10 transition-colors"
+          >
+            <Trash2 size={13} strokeWidth={1.75} />
+          </button>
         </div>
 
         <button
@@ -459,6 +556,25 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
                 />
               ))}
             </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-text-faint w-10 shrink-0">Repeat</span>
+              <div className="flex gap-0.5 flex-1">
+                {[[null, 'Never'], ...Object.entries(RECURRENCE_LABELS)].map(([v, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setRecurrence(v)}
+                    className={`flex-1 px-2 py-0.5 rounded-md text-[11px] border transition-all ${
+                      (todo?.recurrence || null) === v
+                        ? 'text-white bg-accent border-transparent'
+                        : 'text-text-faint border-border hover:bg-surface2'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </DetailGroup>
 
           <DetailGroup title="Reminder" icon={Bell}>
@@ -470,24 +586,6 @@ export default function TodoBlock({ block, onChange, onDelete, focused, onFocus,
             />
           </DetailGroup>
 
-          <div className="flex justify-end gap-1">
-            <button
-              type="button"
-              onClick={() => setMoveOpen(true)}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px]
-                         text-text-muted hover:text-accent hover:bg-accent/10 transition-colors"
-            >
-              <ArrowRightLeft size={11} className="text-text-muted" strokeWidth={1.75} /> Move to note
-            </button>
-            <button
-              type="button"
-              onClick={handleDelete}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px]
-                         text-text-muted hover:text-tag-important hover:bg-tag-important/10 transition-colors"
-            >
-              <Trash2 size={11} className="text-text-muted" strokeWidth={1.75} /> Delete
-            </button>
-          </div>
         </div>
       )}
       <NotePickerModal

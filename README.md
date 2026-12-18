@@ -16,7 +16,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
     <td width="50%"><img src="docs/screenshots/split.png" alt="Split view with tabs"><br><sub><b>Tabs &amp; split view</b> — several notes side by side, pinned tabs, context menu</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/palette.png" alt="Command palette"><br><sub><b>Command palette</b> — open notes, create notes, set a quick reminder (<code>⌘⇧P</code>)</sub></td>
+    <td width="50%"><img src="docs/screenshots/palette.png" alt="Command palette"><br><sub><b>Command palette</b> — open notes, search note text, create notes, set a quick reminder (<code>⌘⇧P</code>)</sub></td>
     <td width="50%"><img src="docs/screenshots/dashboard.png" alt="Dashboard"><br><sub><b>Dashboard</b> — XP, level, streak, todo status and deadlines</sub></td>
   </tr>
 </table>
@@ -33,7 +33,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
     <td width="50%"><img src="docs/gifs/merge-todos.gif" alt="Merge todos into one note"><br><sub><b>Merge todos</b> — collect todos of day notes, all notes or selected notes into one linked note</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/gifs/paste-image.gif" alt="Paste an image into a note"><br><sub><b>Paste images</b> — paste a screenshot or copied image straight into a note; it is saved next to your notes</sub></td>
+    <td width="50%"><img src="docs/gifs/paste-image.gif" alt="Paste an image into a note"><br><sub><b>Paste images</b> — paste or drop a screenshot or image straight into a note; it is saved next to your notes</sub></td>
     <td width="50%"><img src="docs/gifs/yearly-report.gif" alt="Yearly activity report"><br><sub><b>Activity report</b> — daily / monthly / yearly todo activity, CSV / Markdown and full-year export</sub></td>
   </tr>
 </table>
@@ -43,7 +43,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 ### Notes & editor
 - **Two note types** — **Note** (markdown / block editor) and **Canvas** (shapes + arrows, `.canvas.json`)
 - **Block editor** — Paragraph, headings (H1–H3), lists, quote, code, table, divider, link, todo; `/today` `/date` `/time` inserts
-- **Paste images** — `⌘V` / `Ctrl+V` an image (screenshot, copied picture) into a note; it is stored as a file in `<notes folder>/.otdo-assets/` and linked with standard markdown `![](.otdo-assets/….png)`
+- **Paste or drop images** — `⌘V` / `Ctrl+V` an image (screenshot, copied picture) or drag image files onto a note; it is stored as a file in `<notes folder>/.otdo-assets/` and linked with standard markdown `![](.otdo-assets/….png)`
 - **Slash commands** — `/` to insert blocks; todos support priority, due date, and reminder form
 - **Inline formatting** — Bold, italic, strikethrough, code, color, link; floating toolbar + shortcuts (`⌘B` / `⌘I` / `⌘K` …)
 - **Note mentions** — `@` to link other notes; edges appear in Graph
@@ -51,14 +51,14 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 - **Pin & appearance** — Sidebar pin order; icon + color labels (Important / Warning / Info / Temp)
 - **Tabs & split** — Multiple tabs, split right/down, tab pin, context menu
 - **Source view** — Raw markdown panel (markdown notes only)
-- **In-note search** — Content + tag search (`⌘F`); matches are highlighted inside block text and in todo title / description
+- **Find & replace** — `⌘F` / `Ctrl+F` (or the search icon) opens a VS Code style find box over the editor; `⌘⌥F` / `Ctrl+H` adds the replace row. Match case / whole word / **regex** toggles (`⌥C` `⌥W` `⌥R`), Enter / Shift+Enter move between matches, **Replace** and **Replace all** (`⌘↵`, regex groups `$1` work), undo with `⌘Z`; covers block text, table cells and todo title / description
 - **Todo filter / sort** — Status filter and Priority / Due / Created sort
-- **Command palette** — Open notes, New Local/Drive Note, **quick reminder** (`remind` / `hatırlat`)
+- **Command palette** — Open notes, search **inside note text** (opens the note with the find box on the match), New Local/Drive Note, **quick reminder** (`remind` / `hatırlat`)
 - **Autosave** — Configurable delay for local + Drive
 - **Folder tree** — Local / Drive sections, drag-and-drop reorder, nested folders; deleting a folder moves its notes to Trash and removes the (now empty) folder from disk
 - **Notes folder scan** — Existing `.md` / `.canvas.json` files under the Notes Folder Path are picked up on every launch; **Sync from folder** in Settings → Local Storage does it on demand
 - **Trash** — Soft delete to `.otdo-trash`; restore, permanent delete, empty trash; retention 7–60 days
-- **Calendar notes** — Journal notes from the sidebar calendar (`calendar` folder)
+- **Calendar notes** — Journal notes from the sidebar calendar (`calendar` folder); today's note offers to **move unfinished todos** from earlier day notes into it
 - **Graph** — `@mention` relationship map (zoom / pan / fit)
 - **Export** — Markdown: HTML, PDF, PNG, JPG, MD · Canvas: PNG, JPG, JSON
 
@@ -71,10 +71,12 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 - **Embedded todo blocks** — Tasks inside notes; linked via `todoId` in markdown
 - **Status** — `pending` → `in-progress` → `done` / `cancelled`
 - **Priority** — `high`, `medium`, `low`
+- **Quick controls** — Priority and status badges in the todo header open a menu to change them, and *Move to note* / *Delete* icons sit next to them, all without expanding the todo
 - **Dates** — Start, Due, Cancel
+- **Repeating todos** — Repeat daily / weekly / monthly (Todo options → Schedule → Repeat); completing one adds the next copy with the next due date to that day's note
 - **Reminders** — Once / Hourly / Daily / Weekly / Monthly
-- **Move to note** — Todo options → *Move to note* moves the todo (same status, dates, reminder) into another note
-- **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note, and a *Today* tab lists that note's todos so you can tick them off or change their status; right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
+- **Move to note** — The ⇄ icon in the todo header moves the todo (same status, dates, reminder) into another note
+- **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note (todos understand dates like `tomorrow 15:00`, `friday`, `every monday 10am`, `yarın`, `her gün`), and a *Today* tab lists that note's todos with a search box so you can find, tick off or change their status; right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
 - **Desktop notification** + optional **Telegram** message
 - **macOS reminder sounds** — System default, silent, or built-in system sounds (Ping, Glass, …) with Preview
 
@@ -126,6 +128,9 @@ npm run dev          # Vite + Electron (development)
 npm run build        # Production build (dist + electron-builder)
 npm run electron     # Electron against built dist
 npm run icons:mac    # Generate macOS icon
+
+node scripts/check-natural-dates.mjs   # Self-check: quick-add date parsing
+node scripts/check-editor-search.mjs   # Self-check: find / replace matching
 ```
 
 `npm run dev` → Vite at `http://localhost:5173`, Electron window opens automatically.
@@ -136,7 +141,7 @@ Pushing a tag `v*` runs `.github/workflows/release.yml`, which builds on macOS (
 
 ```bash
 # 1. bump "version" in package.json and merge it (the workflow fails if the tag and version differ)
-git tag v1.0.9 && git push origin v1.0.9
+git tag v1.0.10 && git push origin v1.0.10
 ```
 
 macOS builds are **ad-hoc signed** (`scripts/adhoc-sign.js`) but not notarized, so on first launch macOS may say Apple cannot verify the app. Open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/OTDO.app`. Pick the `arm64` build on Apple Silicon and the `x64` build on Intel Macs. Removing the warning entirely needs an Apple Developer ID certificate and notarization.
@@ -150,7 +155,7 @@ Update the top-level fields in `package.json`:
 ```json
 {
   "name": "otdo",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "OTDO - Simple Todo & Note App",
   "author": "Your Name <email@example.com>"
 }
@@ -158,7 +163,7 @@ Update the top-level fields in `package.json`:
 
 | Field | Purpose |
 |-------|---------|
-| `version` | Appears in output names (`OTDO-1.0.9-arm64.dmg`) |
+| `version` | Appears in output names (`OTDO-1.0.10-arm64.dmg`) |
 | `author` | Clears electron-builder author warnings; package metadata |
 
 ### 2. Icon (optional)
@@ -248,6 +253,7 @@ Renderer (React + Zustand)  ←→  Preload (contextBridge)  ←→  Main (Elect
 | Markdown notes | `notesPath` | `.md` |
 | Canvas notes | `notesPath` | `.canvas.json` |
 | Trashed notes | `notesPath/.otdo-trash` | same + meta `deletedAt` |
+| Pasted / dropped images | `notesPath/.otdo-assets` | `.png` `.jpg` `.gif` `.webp` |
 | Note/folder meta + editor layout | `electron-store` → `notesMeta` | JSON |
 | Todos | `electron-store` → `todos` | JSON |
 | Settings | `electron-store` → `settings` | JSON |
@@ -264,7 +270,7 @@ Todo blocks in markdown link to todo records via `<!--todo:uuid-->` comments.
 ```js
 window.api.store.get/set/delete/getAll
 window.api.fs.readFile/writeFile/listDir/mkdir/deleteFile/rmdir/exists/rename
-// writeFile(path, content, { encoding: 'base64' }) — binary export
+// readFile / writeFile(path, …, { encoding: 'base64' }) — binary files (images, export)
 window.api.dialog.openDirectory/openFile/saveFile
 window.api.log.error(msg) / reveal()
 window.api.notify(title, body)
@@ -283,11 +289,12 @@ window.api.platform / isElectron
 | Store | File | Contents |
 |-------|------|----------|
 | `noteStore` | `src/store/noteStore.js` | Notes (`type`: markdown\|canvas), folders, tabs, drafts, note reminders, trash |
-| `todoStore` | `src/store/todoStore.js` | Todo CRUD, reminders |
+| `todoStore` | `src/store/todoStore.js` | Todo CRUD, reminders, repeating todos |
 | `settingsStore` | `src/store/settingsStore.js` | Theme, editor, sounds, trash retention, integrations |
 | `notificationStore` | `src/store/notificationStore.js` | Notification history, active reminder list |
 | `quickReminderStore` | `src/store/quickReminderStore.js` | Standalone quick reminders |
 | `gamificationStore` | `src/store/gamificationStore.js` | XP, level, streak, titles, toasts |
+| `editorSearchStore` | `src/store/editorSearchStore.js` | Find options (match case, whole word, regex) |
 
 ## Project layout
 
@@ -301,7 +308,7 @@ otdo/
 │   ├── reminderMessages.js
 │   ├── reminderNotify.js
 │   └── telegramSend.js
-├── scripts/                 # fix-electron-name, adhoc-sign, icons
+├── scripts/                 # fix-electron-name, adhoc-sign, icons, check-*.mjs self-checks
 ├── .github/workflows/       # release.yml (mac + windows installers)
 ├── docs/screenshots/        # README images
 ├── docs/gifs/               # README feature GIFs
@@ -317,13 +324,15 @@ otdo/
 │   │   ├── layout/          # Sidebar (incl. Trash), CommandPalette, calendar
 │   │   ├── settings/        # SettingsPage, setup guides
 │   │   ├── notes/           # NewNoteModal, ExportModal
-│   │   ├── todos/           # TodoBlock UI, ReminderForm
+│   │   ├── todos/           # TodoBlock UI, ReminderForm, TodoListPage
+│   │   ├── quick/           # QuickAddWindow (floating icon + quick-add panel)
 │   │   └── common/          # Modal, ColorTag, XpToastStack, …
 │   ├── store/
 │   ├── services/            # exporter, googleDrive, telegram
 │   └── lib/                 # blocks, noteCanvas, noteTrash, gamification,
 │                            # remindCommandParser, noteGraph, reminderSounds,
-│                            # notesFolderScan, appBackup, …
+│                            # notesFolderScan, appBackup, todoNaturalDate,
+│                            # editorSearch, noteImages, quickAdd, …
 ├── USER_GUIDE.md
 ├── CLAUDE.md                # Agent / developer notes
 └── package.json
@@ -344,4 +353,4 @@ otdo/
 
 ## License
 
-Private project.
+[MIT](LICENSE) © 2026 Oktay Kocer
