@@ -144,6 +144,10 @@ Free-form `#tags` on notes are separate from these color labels.
 - Todo blocks in markdown link via `<!--todo:uuid-->`
 - Pasted images: `src/lib/noteImages.js` saves to `notesPath/.otdo-assets/<uuid>.<ext>`; image block = `![alt](.otdo-assets/…)` line; only that folder is read back (base64 via `fs.readFile(path, { encoding: 'base64' })`)
 - `noteStore.writeNoteContent` / `appendToNote` change a note without opening it; open editors reload via `noteRevs`
+- Carry-over: `findCarryOverTodos` / `carryOverTodos` move open todos from earlier day notes into today's (`CarryOverBanner`)
+- Repeating todos: `todo.recurrence` (daily|weekly|monthly); completing one runs `todoStore.spawnNextOccurrence` → `noteStore.placeRecurringTodo`
+- Quick-add dates: `src/lib/todoNaturalDate.js` (`parseTodoText`; self-check `node scripts/check-natural-dates.mjs`)
+- Find & replace: floating `EditorSearchBar` (⌘F, ⌘⌥F); options in `store/editorSearchStore.js`, matching in `lib/editorSearch.js` (`compileSearch` / `findRanges`, self-check `node scripts/check-editor-search.mjs`); replace fires `otdo:replace`, handled by the active `EditorPane` through undo history; palette full-text hits fire `otdo:find`
 - Quick add (bubble / global shortcut): quick window → `quick:submit|today|setStatus` → main `requestMain` (held until the main renderer is ready) → `quick:request` → `src/lib/quickAdd.js` `handleQuickRequest` (serialized) → `quick:response` back to the quick window
 
 ## Todo Status Flow

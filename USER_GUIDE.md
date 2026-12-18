@@ -206,7 +206,7 @@ Split görünümde her panel kendi sekmelerine sahiptir. Source paneli yatay sü
 
 | Düğme | İşlev |
 |-------|-------|
-| **Search in note…** | Açık notta ara (markdown) |
+| **🔍 (Find)** | Açık notta ara (markdown), `⌘F` |
 | **Filter / Sort todos** | Notta todo varsa durum filtresi ve sıralama |
 | **Save / Sync** | Yerel kaydet veya Drive sync |
 | **Source** | Ham markdown paneli (yalnızca markdown) |
@@ -473,7 +473,7 @@ Sidebar → **Dashboard**.
 
 ### Editör araması
 
-Üst bardaki **Search in note…** (markdown). **`⌘F`** / **`Ctrl+F`**. Eşleşen bloklar ve etiketler vurgulanır; **Enter** / **Shift+Enter** ile gezinilir. **Esc** sorguyu temizler.
+**`⌘F`** / **`Ctrl+F`** (veya üst bardaki 🔍) editörün sağ üstünde VS Code benzeri bir arama kutusu açar (markdown). Eşleşen bloklar ve etiketler vurgulanır; **Enter** / **Shift+Enter** ile gezinilir. **Esc** kutuyu kapatır. Kutudaki **Aa** büyük/küçük harf, **ab** tam kelime, **.\*** regex araması içindir (`⌥C` / `⌥W` / `⌥R`). Soldaki ok (veya **`⌘⌥F`** / **`Ctrl+H`**) değiştirme satırını açar: **Replace** geçerli eşleşmeyi, **Replace all** (`⌘↵`) hepsini değiştirir; regex modunda `$1`, `$2` grupları kullanılabilir. **`⌘Z`** ile geri alınır. Komut paletinde (`⌘⇧P`) yazdığın metin notların içinde de aranır.
 
 ### Command palette
 

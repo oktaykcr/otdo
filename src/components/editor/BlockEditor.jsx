@@ -1,7 +1,9 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import Block from './blocks/Block'
 import SlashMenu from './SlashMenu'
-import { saveNoteImage } from '../../lib/noteImages'
+import { saveNoteImage, isPastableImage } from '../../lib/noteImages'
+import { compileSearch, findRanges } from '../../lib/editorSearch'
+import useEditorSearchStore from '../../store/editorSearchStore'
 import { newBlock, getNumberedListIndex, createDefaultTable, insertMarkdownPaste, serializeBlocks, matchMarkdownShortcut } from '../../lib/blocks'
 import {
   normalizeBlockRange,
@@ -301,24 +303,47 @@ export default function BlockEditor({
     return true
   }, [blocks, onChange, focusBlock])
 
-  // Pasted image: saved under the notes folder, inserted as an image block plus a paragraph to keep typing in.
-  const handlePasteImage = useCallback(async (idx, file) => {
-    let src
-    try {
-      src = await saveNoteImage(file)
-    } catch (err) {
-      console.error('[OTDO] Could not paste image:', err)
-      return
+  // Pasted / dropped images: saved under the notes folder, inserted as image blocks plus a paragraph to keep typing in.
+  const handlePasteImage = useCallback(async (idx, files) => {
+    const srcs = []
+    for (const file of [].concat(files)) {
+      try {
+        srcs.push(await saveNoteImage(file))
+      } catch (err) {
+        console.error('[OTDO] Could not add image:', err)
+      }
     }
+    if (!srcs.length) return
     const current = blocksRef.current || []
     const anchor = current[idx]
     const replace = anchor?.type === 'p' && !anchor.content.trim()
-    const inserted = [newBlock('image', '', { src }), newBlock('p')]
-    const next = [...current.slice(0, replace ? idx : idx + 1), ...inserted, ...current.slice(idx + 1)]
+    const inserted = [...srcs.map(src => newBlock('image', '', { src })), newBlock('p')]
+    const start = replace ? idx : idx + 1
+    const next = [...current.slice(0, start), ...inserted, ...current.slice(idx + 1)]
     setLineSelection(null)
     onChange(next)
-    focusBlock((replace ? idx : idx + 1) + 1, 'start')
+    focusBlock(start + srcs.length, 'start')
   }, [onChange, focusBlock])
+
+  // Drag & drop images: dropped below the block under the pointer (or at the end).
+  const [dropActive, setDropActive] = useState(false)
+  const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files')
+  const handleDragOver = useCallback((e) => {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    setDropActive(true)
+  }, [])
+  const handleDrop = useCallback(async (e) => {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    setDropActive(false)
+    const images = [...e.dataTransfer.files].filter(isPastableImage)
+    if (!images.length) return
+    const target = e.target.closest?.('[data-block-index]')
+    const idx = target ? Number(target.dataset.blockIndex) : Math.max(0, (blocksRef.current?.length || 1) - 1)
+    await handlePasteImage(idx, images)
+  }, [handlePasteImage])
 
   const deleteBlock = useCallback((idx) => {
     setLineSelection(null)
@@ -466,26 +491,26 @@ export default function BlockEditor({
   }, [onSelectionLengthChange, blocks.length, lineSelection])
 
   const columnRef = useRef(null)
+  const searchOptions = useEditorSearchStore()
   // Highlight the matched words inside rendered block text (CSS Custom Highlight API).
   useEffect(() => {
     if (!CSS.highlights) return
-    const q = searchQuery.trim().toLowerCase()
+    const re = compileSearch(searchQuery, searchOptions)
     const root = columnRef.current
-    if (!q || !root) { CSS.highlights.delete('otdo-search'); return }
+    if (!re || !root) { CSS.highlights.delete('otdo-search'); return }
     const ranges = []
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.data.toLowerCase()
-      for (let i = text.indexOf(q); i !== -1; i = text.indexOf(q, i + q.length)) {
+      for (const [start, end] of findRanges(node.data, re)) {
         const r = new Range()
-        r.setStart(node, i)
-        r.setEnd(node, i + q.length)
+        r.setStart(node, start)
+        r.setEnd(node, end)
         ranges.push(r)
       }
     }
     CSS.highlights.set('otdo-search', new Highlight(...ranges))
     return () => CSS.highlights.delete('otdo-search')
-  }, [searchQuery, blocks, focusIdx])
+  }, [searchQuery, searchOptions, blocks, focusIdx])
 
   if (!blocks?.length) return null
 
@@ -608,7 +633,12 @@ export default function BlockEditor({
     <div
       ref={containerRef}
       tabIndex={-1}
-      className={embedded ? 'relative outline-none' : 'flex-1 min-h-0 overflow-y-auto relative outline-none'}
+      onDragOver={handleDragOver}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropActive(false) }}
+      onDrop={handleDrop}
+      className={`${embedded ? 'relative outline-none' : 'flex-1 min-h-0 overflow-y-auto relative outline-none'} ${
+        dropActive ? 'ring-2 ring-accent/60 ring-offset-4 ring-offset-primary rounded-xl' : ''
+      }`}
     >
       {embedded ? blocksColumn : (
         <div style={viewportStyle}>

@@ -3,6 +3,7 @@ import useTodoStore from '../store/todoStore'
 import { toCalendarDateKey } from './calendarNotes'
 import { extractTodoIdsFromMarkdown } from './telegramTodos'
 import { isNoteTrashed } from './noteTrash'
+import { parseTodoText } from './todoNaturalDate'
 
 // Requests run one at a time: in parallel, adds each create today's note and overwrite each other's appends.
 let queue = Promise.resolve()
@@ -35,8 +36,9 @@ async function addToToday({ kind, text, priority }) {
   const noteStore = useNoteStore.getState()
   const note = await noteStore.ensureCalendarNote(new Date())
   const todoLines = []
-  for (const title of kind === 'note' ? [] : lines) {
-    const todo = await useTodoStore.getState().addTodo({ title, priority })
+  for (const line of kind === 'note' ? [] : lines) {
+    const { title, dueDate, recurrence } = parseTodoText(line)
+    const todo = await useTodoStore.getState().addTodo({ title, priority, dueDate, recurrence })
     todoLines.push(`- [ ] ${todo.title} <!--todo:${todo.id}-->`)
   }
   const result = await noteStore.appendToNote(note.id, kind === 'note' ? lines : todoLines)
