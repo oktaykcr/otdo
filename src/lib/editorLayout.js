@@ -11,6 +11,8 @@ export const APP_HEADER_HEIGHT = 52
 export const SIDEBAR_BRAND_HEIGHT = APP_HEADER_HEIGHT
 export const EDITOR_TOOLBAR_HEIGHT = APP_HEADER_HEIGHT
 export const EDITOR_META_HEIGHT = 36
+// Tab bar incl. its bottom border; the sidebar XP row uses it so both lines meet.
+export const EDITOR_TAB_BAR_HEIGHT = 37
 
 export function buildEditorViewportStyle({
   paddingTop,

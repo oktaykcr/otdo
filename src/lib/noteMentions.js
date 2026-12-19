@@ -1,4 +1,4 @@
-import { buildLinkMarkdown } from './inlineFormat'
+import { buildLinkMarkdown } from './inlineFormat.js'
 
 export const NOTE_MENTION_PREFIX = 'otdo://note/'
 const MENTION_LINK_RE = /\[([^\]]*)\]\(otdo:\/\/note\/([a-f0-9-]+)\)/gi
@@ -51,4 +51,22 @@ export function filterNotesForMention(notes, query, excludeNoteId = null) {
       if (bPin !== aPin) return bPin - aPin
       return a.name.localeCompare(b.name)
     })
+}
+
+// Notes whose markdown mentions noteId: [{ note, snippet }], snippet = first mentioning line.
+export function findBacklinks(notes, contents, noteId) {
+  const needle = `${NOTE_MENTION_PREFIX}${noteId})`
+  const out = []
+  for (const note of notes) {
+    if (note.id === noteId) continue
+    const line = String(contents.get(note.id) || '').split('\n').find(l => l.includes(needle))
+    if (line == null) continue
+    const snippet = line
+      .replace(/<!--todo:[^>]*-->/g, '')
+      .replace(MENTION_LINK_RE, (_, name) => `@${name}`)
+      .replace(/^\s*(#{1,6}|[-*]|\d+\.|>)\s+(\[[ x]\]\s+)?/, '')
+      .trim()
+    out.push({ note, snippet: snippet.length > 160 ? `${snippet.slice(0, 160)}…` : snippet })
+  }
+  return out
 }

@@ -147,6 +147,16 @@ Free-form `#tags` on notes are separate from these color labels.
 - Carry-over: `findCarryOverTodos` / `carryOverTodos` move open todos from earlier day notes into today's (`CarryOverBanner`)
 - Repeating todos: `todo.recurrence` (daily|weekly|monthly); completing one runs `todoStore.spawnNextOccurrence` → `noteStore.placeRecurringTodo`
 - Quick-add dates: `src/lib/todoNaturalDate.js` (`parseTodoText`; self-check `node scripts/check-natural-dates.mjs`)
+- Backlinks: `NoteBacklinks` under each note (`findBacklinks` in `lib/noteMentions.js`)
+- Version history: `lib/noteHistory.js` `snapshotNoteVersion` runs before `saveNoteLocal` / `writeNoteContent` write a file → `notesPath/.otdo-history/<noteId>/<ms>.md` (≤1 per 10 min, 50 kept, deleted with the note); `NoteHistoryModal` restores; self-check `node scripts/check-note-history.mjs`
+- UI chrome: no separate mac titlebar band; headers use `.drag-region` (traffic lights at y=19 in `main.js`). Sidebar nav = icon strip `nav[aria-label="App sections"]`. Editor toolbar overflow = `common/MenuButton`; todo badges = `common/BadgeMenu`
+- Undo toast: `store/undoToastStore` + `common/UndoToast`; todo header delete / move pass `{ message, before }` to `onDelete` → `BlockEditor.deleteBlock` reinserts the block
+- First run: `editor/WelcomeCard` (`needsWelcome`) in an empty tab; new markdown notes start empty (`defaultNoteContent`)
+- Block ops: `lib/blockOps.js` (move / duplicate / indent / heading folds / smart URL paste; self-check `node scripts/check-block-ops.mjs`). BlockEditor gutter = ⠿ handle (`common/MenuButton`, draggable, MIME `application/x-otdo-blocks`) + fold arrow; ⌥↑↓ / ⌘D / Tab on selection in its capture keydown; moves & folds disabled when the todo filter/sort reorders blocks. Folds in localStorage `otdo-folds-<noteId>` (keyed by heading text). `editor/NoteOutline` → `blockApiRef.reveal(idx)`
+- Callout block: `type: 'callout'`, `variant` info|tip|warning|danger, markdown `> [!variant] text` (one line)
+- Slash menu recents: localStorage `otdo-slash-recent` (3)
+- Recent notes: `lib/recentNotes.js` (pushed in `openNote`) sort the command palette
+- Upcoming: `/todos/upcoming` (`TODO_FILTERS.upcoming`, `groupByDay`), sidebar link
 - Find & replace: floating `EditorSearchBar` (⌘F, ⌘⌥F); options in `store/editorSearchStore.js`, matching in `lib/editorSearch.js` (`compileSearch` / `findRanges`, self-check `node scripts/check-editor-search.mjs`); replace fires `otdo:replace`, handled by the active `EditorPane` through undo history; palette full-text hits fire `otdo:find`
 - Quick add (bubble / global shortcut): quick window → `quick:submit|today|setStatus` → main `requestMain` (held until the main renderer is ready) → `quick:request` → `src/lib/quickAdd.js` `handleQuickRequest` (serialized) → `quick:response` back to the quick window
 

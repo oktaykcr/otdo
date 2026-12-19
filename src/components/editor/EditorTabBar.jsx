@@ -4,6 +4,7 @@ import useNoteStore from '../../store/noteStore'
 import { getNoteIcon } from '../../lib/noteIcons'
 import { TAG_CONFIG } from '../common/ColorTag'
 import EditorTabContextMenu from './EditorTabContextMenu'
+import { EDITOR_TAB_BAR_HEIGHT } from '../../lib/editorLayout'
 
 export default function EditorTabBar({ paneId, isActivePane, onActivatePane }) {
   const notes = useNoteStore(s => s.notes)
@@ -28,9 +29,10 @@ export default function EditorTabBar({ paneId, isActivePane, onActivatePane }) {
   return (
     <>
       <div
-        className={`flex items-center gap-0 border-b border-border overflow-x-auto flex-none min-h-[36px] ${
+        className={`flex items-center gap-0 border-b border-border overflow-x-auto flex-none ${
           isActivePane ? 'bg-primary' : 'bg-surface/80'
         }`}
+        style={{ height: EDITOR_TAB_BAR_HEIGHT }}
         onMouseDown={() => onActivatePane?.()}
       >
         {pane.tabs.map(tab => {

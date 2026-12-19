@@ -3,6 +3,10 @@ import BlockEditor from './BlockEditor'
 import EditorTabBar from './EditorTabBar'
 import NoteTagsBar from './NoteTagsBar'
 import CarryOverBanner from './CarryOverBanner'
+import NoteBacklinks from './NoteBacklinks'
+import NoteOutline from './NoteOutline'
+import WelcomeCard, { needsWelcome } from './WelcomeCard'
+import useSettingsStore from '../../store/settingsStore'
 import CanvasEditor from '../canvas/CanvasEditor'
 import useNoteStore from '../../store/noteStore'
 import { parseBlocks, serializeBlocks } from '../../lib/blocks'
@@ -38,6 +42,10 @@ export default function EditorPane({
   const renameNoteTag = useNoteStore(s => s.renameNoteTag)
   const updateNoteMeta = useNoteStore(s => s.updateNoteMeta)
 
+  const notesPath = useSettingsStore(s => s.notesPath)
+  const settingsLoaded = useSettingsStore(s => s.loaded)
+  const notesLoaded = useNoteStore(s => s.loaded)
+  const showWelcome = settingsLoaded && notesLoaded && needsWelcome(notesPath, notes)
   const activeTab = pane?.tabs.find(t => t.id === pane.activeTabId)
   const noteId = activeTab?.noteId || null
   const activeNote = noteId ? notes.find(n => n.id === noteId) : null
@@ -48,6 +56,8 @@ export default function EditorPane({
 
   const [blocks, setBlocks] = useState([])
   const editingNoteId = useRef(null)
+  const blockApiRef = useRef(null)
+  const scrollRef = useRef(null)
 
   const applyDraft = useCallback((newBlocks) => {
     setBlocks(newBlocks)
@@ -78,8 +88,7 @@ export default function EditorPane({
       return
     }
 
-    const fallback = `# ${notes.find(n => n.id === noteId)?.name || 'Untitled'}\n\n`
-    setBlocks(parseBlocks(draftContent || fallback))
+    setBlocks(parseBlocks(draftContent))
   }, [noteId, editKey, notes, resetHistory, isCanvas])
 
   useEffect(() => {
@@ -213,7 +222,11 @@ export default function EditorPane({
       />
 
       <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-        {!noteId ? (
+        {!noteId && showWelcome ? (
+          <div className="h-full flex items-center justify-center select-none p-6 overflow-y-auto">
+            <WelcomeCard />
+          </div>
+        ) : !noteId ? (
           <div className="h-full flex items-center justify-center text-text-faint select-none p-6">
             <div className="text-center space-y-4 max-w-xs w-full">
               <AppLogo size={40} className="mx-auto opacity-30" />
@@ -266,7 +279,8 @@ export default function EditorPane({
             </div>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="flex-1 min-h-0 relative flex flex-col">
+          <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
             <div style={viewportStyle}>
               <div style={columnStyle}>
                 <NoteTagsBar
@@ -305,9 +319,18 @@ export default function EditorPane({
                   embedded
                   isActiveEditor={isActivePane}
                   selectionApiRef={isActivePane ? selectionApiRef : null}
+                  blockApiRef={blockApiRef}
                 />
+                <NoteBacklinks noteId={noteId} onOpenNote={openNote} />
               </div>
             </div>
+          </div>
+          <NoteOutline
+            blocks={blocks}
+            maxWidth={maxWidth}
+            containerRef={scrollRef}
+            onJump={idx => blockApiRef.current?.reveal(idx)}
+          />
           </div>
         )}
       </div>

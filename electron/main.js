@@ -206,7 +206,7 @@ function createWindow() {
     minHeight: 600,
     title: APP_NAME,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
-    trafficLightPosition: isMac ? { x: 12, y: 14 } : undefined,
+    trafficLightPosition: isMac ? { x: 16, y: 19 } : undefined,
     backgroundColor: '#0F172A',
     ...(icons.window ? { icon: icons.window } : {}),
     webPreferences: {

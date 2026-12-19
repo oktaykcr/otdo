@@ -207,7 +207,8 @@ function clampIndex(v, min, max) {
 
 export function defaultNoteContent(note) {
   if (isCanvasNote(note)) return serializeCanvas(createEmptyCanvas(note.name))
-  return `# ${note?.name || 'Untitled'}\n\n`
+  // The name lives in the tab / file name; repeating it as a heading only duplicated it.
+  return ''
 }
 
 export function getShapeStyle(shape) {

@@ -4,7 +4,7 @@ import { ArrowLeft, CircleHelp, Keyboard, Bell, Terminal, Sparkles, ChevronDown 
 import useSettingsStore from '../../store/settingsStore'
 import { SidebarOpenButton } from '../layout/SidebarToggle'
 import { isMac } from '../../lib/platform'
-import { MAC_TITLEBAR_HEIGHT, APP_HEADER_HEIGHT } from '../../lib/editorLayout'
+import { APP_HEADER_HEIGHT } from '../../lib/editorLayout'
 import {
   HELP_SHORTCUTS,
   HELP_COMMAND_PALETTE,
@@ -61,15 +61,12 @@ export default function HelpPage() {
 
   return (
     <div className="h-full flex flex-col bg-primary">
-      {isMac && (
-        <div className="flex-none titlebar" style={{ height: MAC_TITLEBAR_HEIGHT }} />
-      )}
 
       <div
-        className="flex-none flex items-center gap-3 px-4 border-b border-border bg-surface/50"
+        className="flex-none flex items-center gap-3 px-4 border-b border-border bg-surface/50 drag-region"
         style={{ height: APP_HEADER_HEIGHT }}
       >
-        {!sidebarOpen && <SidebarOpenButton className={isMac ? 'ml-12' : ''} />}
+        {!sidebarOpen && <SidebarOpenButton className={isMac ? 'ml-16' : ''} />}
         <button
           type="button"
           onClick={() => navigate('/')}

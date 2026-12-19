@@ -1,4 +1,4 @@
-import { isToday } from 'date-fns'
+import { isToday, isTomorrow, startOfDay, addDays, format } from 'date-fns'
 import { todayDateString } from './todoStatus'
 import { getTodoCompletedAt } from './todoActivityReport'
 import { isCanvasNote } from './noteCanvas'
@@ -19,6 +19,20 @@ export const TODO_FILTERS = {
   overdue: { label: 'Overdue', test: t => isTodoOverdue(t) },
   withDueDate: { label: 'With deadline', test: t => isOpen(t) && !!t.dueDate },
   highPriority: { label: 'High priority', test: t => isOpen(t) && t.priority === 'high' },
+  // Overdue plus the next 7 days, grouped by day.
+  upcoming: {
+    label: 'Upcoming',
+    groupByDay: true,
+    test: t => isOpen(t) && !!t.dueDate && new Date(t.dueDate) < addDays(startOfDay(new Date()), 8),
+  },
+}
+
+export function upcomingDayLabel(dueDate, now = new Date()) {
+  const d = new Date(dueDate)
+  if (d < startOfDay(now)) return 'Overdue'
+  if (isToday(d)) return 'Today'
+  if (isTomorrow(d)) return 'Tomorrow'
+  return format(d, 'EEEE, MMM d')
 }
 
 export function computeDashboardStats({ todos = [], notes = [], folders = [], activeReminders = [], quickReminders = [] }) {

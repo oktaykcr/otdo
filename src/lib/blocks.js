@@ -1,19 +1,24 @@
 /**
  * Block data model ↔ Markdown serialization
  *
- * Block: { id, type, content, todoId?, indent?, lang?, src? }
- * Types: p | h1 | h2 | h3 | bullet | numbered | quote | code | divider | todo | table | image
+ * Block: { id, type, content, todoId?, indent?, lang?, src?, variant? }
+ * Types: p | h1 | h2 | h3 | bullet | numbered | quote | callout | code | divider | todo | table | image
+ * Callout: `> [!info] text` (Obsidian style, one line); variant is one of CALLOUT_VARIANTS
  * Image: content is the alt text, src the markdown target (`![alt](src)` on its own line)
  */
 
-import { normalizeLang } from './codeLanguages'
+import { normalizeLang } from './codeLanguages.js'
 import {
   parseMarkdownTableLines,
   serializeTable,
   createDefaultTable,
-} from './tableData'
+} from './tableData.js'
 
 export { createDefaultTable }
+
+export const CALLOUT_VARIANTS = ['info', 'tip', 'warning', 'danger']
+// GitHub alert names map onto ours.
+const CALLOUT_ALIASES = { note: 'info', important: 'info', success: 'tip', caution: 'danger', error: 'danger' }
 
 export function newBlock(type = 'p', content = '', extra = {}) {
   return { id: crypto.randomUUID(), type, content, ...extra }
@@ -229,6 +234,15 @@ export function parseBlocks(markdown) {
       i++; continue
     }
 
+    // Callout (before quote: same "> " prefix)
+    const callout = line.match(/^> \[!(\w+)\]\s?(.*)$/)
+    if (callout) {
+      const name = callout[1].toLowerCase()
+      const variant = CALLOUT_VARIANTS.includes(name) ? name : (CALLOUT_ALIASES[name] || 'info')
+      blocks.push(newBlock('callout', callout[2], { variant }))
+      i++; continue
+    }
+
     // Quote
     const quote = line.match(/^> (.+)$/)
     if (quote) {
@@ -268,6 +282,7 @@ export function serializeBlocks(blocks) {
       case 'bullet':  return `${'  '.repeat(b.indent || 0)}- ${b.content}`
       case 'numbered':return `${'  '.repeat(b.indent || 0)}1. ${b.content}`
       case 'quote':   return `> ${b.content}`
+      case 'callout': return `> [!${b.variant || 'info'}] ${b.content}`.trimEnd()
       case 'divider': return '---'
       case 'code':    return `\`\`\`${b.lang || ''}\n${b.content}\n\`\`\``
       case 'todo': {

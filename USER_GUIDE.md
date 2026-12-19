@@ -29,7 +29,7 @@ OTDO; notlarınızı markdown veya canvas diyagramı olarak saklayan, görevleri
 
 ## İlk adımlar
 
-1. Uygulamayı başlatın (`npm run dev` veya kurulu OTDO uygulaması).
+1. Uygulamayı başlatın (`npm run dev` veya kurulu OTDO uygulaması). İlk açılışta boş sekmede **Welcome to OTDO** kartı üç adımı gösterir: klasör seç (**Choose folder**), **Open today's note**, quick add kısayolu.
 2. **Settings** → **Local Storage** bölümünden **Notes Folder Path** seçin. Markdown notlar `.md`, canvas notlar `.canvas.json` olarak bu klasörde saklanır.
 3. Sidebar'dan **+** ile yeni yerel not oluşturun. Modalda **Note** (markdown) veya **Canvas** (diyagram) türünü seçin. İkon ve renk seçebilirsiniz. Mevcut bir `.md` dosyasını klasöre kopyalayabilirsiniz (path sync sonrası listede görünür).
 4. İsteğe bağlı: Google Drive ve Telegram bağlantılarını Settings'ten yapılandırın.
@@ -88,9 +88,12 @@ Sidebar'daki **Calendar** bölümü:
 
 ### Alt navigasyon
 
+Sidebar'ın en altındaki ikon şeridi (üzerine gelince adı görünür; aktif sayfa vurgulanır, tekrar tıklayınca editöre döner):
+
 | Öğe | Açıklama |
 |-----|---------|
 | **Dashboard** | İstatistikler, XP, aktivite raporu |
+| **Upcoming** | Gecikmiş todolar ve önümüzdeki 7 günün todoları, güne göre gruplu (Overdue / Today / Tomorrow / …) |
 | **Notifications** | Aktif hatırlatıcılar + geçmiş (okunmamış rozeti) |
 | **Graph** | Not bağlantı haritası |
 | **Settings** | Ayarlar |
@@ -128,7 +131,7 @@ Süre dolunca uygulama açılışında otomatik **purge** edilir; yalnızca o no
 
 ### Blok türleri
 
-Boş bir blokta **`/`** yazın; filtreleyerek komut seçin.
+Boş bir blokta **`/`** yazın; filtreleyerek komut seçin. Son kullandığınız 3 komut **Recent** başlığıyla en üstte durur.
 
 | Tür | Nasıl eklenir | Açıklama |
 |-----|---------------|----------|
@@ -137,6 +140,7 @@ Boş bir blokta **`/`** yazın; filtreleyerek komut seçin.
 | Madde listesi | `/bullet` | `-` listesi |
 | Numaralı liste | `/numbered` | `1.` listesi |
 | Alıntı | `/quote` | Blockquote |
+| Callout | `/callout` veya `> [!info] metin` | Renkli not kutusu: `info`, `tip`, `warning`, `danger`; ikona tıklayınca tür değişir |
 | Kod bloğu | `/codeblock` | Sözdizimi vurgulu çok satırlı kod |
 | Tablo | `/table` | Satır/sütun tablosu |
 | Ayırıcı | `/divider` | Yatay çizgi |
@@ -145,6 +149,23 @@ Boş bir blokta **`/`** yazın; filtreleyerek komut seçin.
 | Today | `/today`, `bugün` | Bugünün tam tarihi |
 | Date | `/date`, `tarih` | ISO `yyyy-MM-dd` |
 | Time | `/time`, `saat` | `HH:mm` |
+
+### Satır tutamacı (⠿), taşıma ve çoğaltma
+
+- Bir satırın üzerine gelince solunda **⠿** çıkar. **Sürükleyip bırakarak** satırı taşıyın; satır bir seçimin içindeyse tüm seçim taşınır.
+- ⠿'ye **tıklayınca**: *Turn into* (Text, Heading 1–3, liste, Quote, Callout), *Duplicate*, *Move up / down*, *Copy text*, *Delete* (Undo ile geri alınır).
+- **`⌥↑` / `⌥↓`** satırı veya seçili satırları taşır, **`⌘D`** çoğaltır. Satır seçimi varken (sürükleyerek) **Tab / ⇧Tab** tüm liste satırlarını birlikte girintiler.
+- Çoğaltılan todo, yeni (bağımsız) bir todo olur.
+- Not içindeki todolar filtre/sıralama ile gösteriliyorsa taşıma ve katlama kapalıdır (sıra belge sırası değildir).
+
+### Başlık katlama ve outline
+
+- Başlığın solundaki **ok**, o bölümü aynı veya üst seviyedeki bir sonraki başlığa kadar gizler; katlama not başına hatırlanır.
+- Pencere yeterince genişse sağda **başlık listesi (outline)** görünür; tıklayınca bölüme gider (katlıysa açar).
+
+### Akıllı URL yapıştırma
+
+- Metin seçiliyken URL yapıştırırsanız `[seçili metin](url)` olur; seçim yoksa adresle etiketlenmiş link eklenir.
 
 ### Satır içi biçimlendirme
 
@@ -164,7 +185,7 @@ Kısayollar: `⌘B` / `⌘I` / `⌘⇧X` / `⌘⇧E` / `⌘K` (Windows'ta `Ctrl+
 
 ### Not mention (`@`)
 
-Başka bir nota `@` yazarak referans ekleyin. Mention menüsünden not seçin. Bu bağlantılar **Graph** sayfasında ok olarak görünür.
+Başka bir nota `@` yazarak referans ekleyin. Mention menüsünden not seçin. Bu bağlantılar **Graph** sayfasında ok olarak görünür. Bahsedilen notun altında **Linked from** bölümü, o nottan bahseden notları ve geçtiği satırı listeler; tıklayınca o not açılır.
 
 ### Not etiketleri (#tags)
 
@@ -207,10 +228,14 @@ Split görünümde her panel kendi sekmelerine sahiptir. Source paneli yatay sü
 | Düğme | İşlev |
 |-------|-------|
 | **🔍 (Find)** | Açık notta ara (markdown), `⌘F` |
+| **🕘 (History)** | Notun önceki sürümleri; birini seçip önizleyin, **Restore this version** ile geri yükleyin (mevcut metin önce sürüm olarak saklanır) |
 | **Filter / Sort todos** | Notta todo varsa durum filtresi ve sıralama |
-| **Save / Sync** | Yerel kaydet veya Drive sync |
-| **Source** | Ham markdown paneli (yalnızca markdown) |
-| **Export** | Not türüne göre dışa aktarma |
+| **💾 Save / ☁ Sync** | Yerel kaydet veya Drive sync; kaydedilmemiş değişiklik varsa simgede nokta görünür |
+| **⋯ (More actions)** | **Select all lines**, **Copy lines**, **Remove lines** (seçim yoksa tüm notu siler, önce onay ister; `⌘Z` ile geri alınır), **Show source** (ham markdown paneli), **Export…** |
+
+Araç çubuğu macOS'ta pencere başlığıyla aynı satırdadır; boş yerinden tutup pencereyi sürükleyebilirsiniz.
+
+Yeni notlar boş açılır; notun adı sekmede ve dosya adında durur (eskiden ilk satıra `# Ad` başlığı eklenirdi).
 
 ### Todo filtre ve sıralama
 
@@ -230,8 +255,8 @@ Settings → **Tasks** ile birlikte:
 
 Markdown notlarda:
 
-- **Created** / **Updated** zamanları
-- Dosya boyutu, **chars**, **lines**, seçim varsa **N selected**
+- **Edited … ago** (üzerine gelince Created / Updated tam zamanları)
+- **N words** (üzerine gelince dosya boyutu, chars, lines); seçim varsa **N selected**
 
 Kayıt durumu (**Saving…** / **Syncing…** / **Saved**) üst bardaki Save/Sync düğmesinde görünür.
 
@@ -241,6 +266,8 @@ Kayıt durumu (**Saving…** / **Syncing…** / **Saved**) üst bardaki Save/Syn
 - **Drive notları:** Yerel kayıt + Settings → Auto-sync delay ile Drive'a yükleme
 
 Manuel kayıt: **`⌘S`** / **`Ctrl+S`**
+
+**Sürüm geçmişi:** Kayıt sırasında notun önceki hali `notesPath/.otdo-history/<not-id>/` altına kopyalanır; en fazla 10 dakikada bir, not başına son 50 sürüm. Not kalıcı silinince geçmişi de silinir. Notes klasörü seçilmemişse geçmiş tutulmaz.
 
 ---
 
@@ -306,6 +333,8 @@ Connect sırasında “Click target shape →” ipucu görünür.
 ---
 
 ## Görevler (Todos)
+
+> Todo başlığındaki **sil** veya **taşı** sonrası altta **Undo** düğmeli bir bildirim çıkar (6 sn); tıklayınca todo yerine geri gelir.
 
 ### Todo bloğu oluşturma
 
@@ -672,7 +701,12 @@ Uygulama içi hızlı başvuru; bu kılavuz daha ayrıntılıdır.
 |---------|-------|
 | `⌘S` / `Ctrl+S` | Kaydet / Drive sync |
 | `⌘F` / `Ctrl+F` | Not içi arama (markdown) |
-| `⌘⇧P` / `Ctrl+Shift+P` | Command palette |
+| `⌘⇧P` / `Ctrl+Shift+P` | Command palette (boşken son açılan notlar en üstte, **Recent**) |
+| `⌘1`…`⌘8` / `Ctrl+1`…`Ctrl+8` | Aktif paneldeki 1.–8. sekme; `⌘9` / `Ctrl+9` son sekme |
+| `↑` `↓` / `Space` / `Enter` | Upcoming ve dashboard todo listelerinde gezin / tamamla / notu aç |
+| `⌥↑` / `⌥↓` | Satırı (veya seçili satırları) yukarı / aşağı taşı |
+| `⌘D` / `Ctrl+D` | Satırı (veya seçili satırları) çoğalt |
+| `Tab` / `⇧Tab` | Seçili liste satırlarının hepsini birden girintile / geri al |
 | `Esc` | Overlay / modal / menü kapat (Settings, Graph, Dashboard, Notifications, Help) |
 
 ### Markdown biçimlendirme
@@ -691,7 +725,7 @@ Uygulama içi hızlı başvuru; bu kılavuz daha ayrıntılıdır.
 
 | Kısayol | İşlev |
 |---------|-------|
-| `/` | Slash menü |
+| `/` | Slash menü (son kullanılan 3 komut en üstte) |
 | `@` | Not mention |
 | `Enter` | Yeni blok; todo'da onay |
 | `Tab` / `Shift+Tab` | Liste girintisi |

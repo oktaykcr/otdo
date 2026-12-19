@@ -3,7 +3,8 @@ export function computeNoteStats(content) {
   const chars = text.length
   const lines = text ? text.split('\n').length : 0
   const bytes = new TextEncoder().encode(text).length
-  return { chars, lines, bytes }
+  const words = (text.replace(/<!--[\s\S]*?-->/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length
+  return { chars, lines, bytes, words }
 }
 
 export function formatNoteSize(bytes) {

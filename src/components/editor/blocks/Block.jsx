@@ -12,6 +12,17 @@ import { normalizeLinkUrl } from '../../../lib/openExternalLink'
 import { findActiveMentionTrigger, buildNoteMentionMarkdown } from '../../../lib/noteMentions'
 import { getTextareaCaretClientRect } from '../../../lib/caretPosition'
 import { isPastableImage } from '../../../lib/noteImages'
+import { smartPasteUrl } from '../../../lib/blockOps'
+import { CALLOUT_VARIANTS } from '../../../lib/blocks'
+import { Info, Lightbulb, TriangleAlert, OctagonAlert } from 'lucide-react'
+
+// Callout look per variant; colours follow the app's info / warning / important tags.
+const CALLOUT_STYLE = {
+  info:    { Icon: Info,          color: '#3B82F6', label: 'Info' },
+  tip:     { Icon: Lightbulb,     color: '#10B981', label: 'Tip' },
+  warning: { Icon: TriangleAlert, color: '#F59E0B', label: 'Warning' },
+  danger:  { Icon: OctagonAlert,  color: '#EF4444', label: 'Danger' },
+}
 
 const BLOCK_TYPE_STYLES = {
   p:        'text-[1em] text-text leading-relaxed',
@@ -21,6 +32,7 @@ const BLOCK_TYPE_STYLES = {
   bullet:   'text-[1em] text-text leading-relaxed',
   numbered: 'text-[1em] text-text leading-relaxed',
   quote:    'text-[1em] text-text-muted italic leading-relaxed',
+  callout:  'text-[1em] text-text leading-relaxed',
   code:     'text-[0.875em] font-mono text-text leading-relaxed',
 }
 
@@ -32,6 +44,7 @@ const TYPE_PLACEHOLDERS = {
   bullet:   'List item',
   numbered: 'List item',
   quote:    'Quote',
+  callout:  'Callout text',
   code:     'Code…',
 }
 
@@ -273,15 +286,23 @@ export default function Block({
       onPasteImage(image)
       return
     }
-    if (!onPasteMarkdown) return
     const text = e.clipboardData?.getData('text/plain')
     if (text == null) return
     const ta = ref.current
     const start = ta?.selectionStart ?? 0
     const end = ta?.selectionEnd ?? start
+    // A single URL becomes a markdown link (over the selection, or labelled with the URL).
+    const linked = smartPasteUrl(block.content, start, end, text)
+    if (linked) {
+      e.preventDefault()
+      onChange({ ...block, content: linked.content })
+      requestAnimationFrame(() => ref.current?.setSelectionRange(linked.cursor, linked.cursor))
+      return
+    }
+    if (!onPasteMarkdown) return
     const handled = onPasteMarkdown(start, end, text)
     if (handled) e.preventDefault()
-  }, [onPasteMarkdown, onPasteImage])
+  }, [onPasteMarkdown, onPasteImage, onChange, block])
 
   const showFormattedPreview = !focused && block.content && (searchHit || hasInlineFormatting(block.content))
 
@@ -462,7 +483,7 @@ export default function Block({
       if (block.type === 'h1') { e.preventDefault(); onTypeChange('h2'); return }
       if (block.type === 'h2') { e.preventDefault(); onTypeChange('h3'); return }
       if (block.type === 'h3') { e.preventDefault(); onTypeChange('p'); return }
-      if (block.type === 'bullet' || block.type === 'numbered' || block.type === 'quote') {
+      if (block.type === 'bullet' || block.type === 'numbered' || block.type === 'quote' || block.type === 'callout') {
         e.preventDefault(); onTypeChange('p'); return
       }
     }
@@ -482,17 +503,38 @@ export default function Block({
 
   const isCode  = block.type === 'code'
   const isQuote = block.type === 'quote'
+  const callout = block.type === 'callout' ? (CALLOUT_STYLE[block.variant] || CALLOUT_STYLE.info) : null
 
   const wrapperCls = [
     isCode  ? 'bg-surface rounded-xl p-4 border border-border font-mono' : '',
     isQuote ? 'border-l-4 border-accent pl-4 bg-accent/5 rounded-r-xl py-2' : '',
+    callout ? 'border-l-4 pl-3 pr-3 py-2 rounded-r-xl' : '',
     block.type === 'bullet' || block.type === 'numbered' ? `pl-${((block.indent || 0) * 4) + 2}` : '',
   ].filter(Boolean).join(' ')
 
   const styles = BLOCK_TYPE_STYLES
 
   return (
-    <div className={`group relative flex items-start gap-2 ${wrapperCls}`}>
+    <div
+      className={`group relative flex items-start gap-2 ${wrapperCls}`}
+      style={callout ? { borderColor: callout.color, backgroundColor: `${callout.color}14` } : undefined}
+    >
+      {callout && (
+        <button
+          type="button"
+          title={`${callout.label} callout: click to change`}
+          aria-label={`${callout.label} callout, change type`}
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => {
+            const i = CALLOUT_VARIANTS.indexOf(block.variant || 'info')
+            onChange({ ...block, variant: CALLOUT_VARIANTS[(i + 1) % CALLOUT_VARIANTS.length] })
+          }}
+          className="flex-none mt-[0.2em] rounded hover:brightness-125"
+          style={{ color: callout.color }}
+        >
+          <callout.Icon size={16} />
+        </button>
+      )}
       {/* Bullet / numbered prefix */}
       {block.type === 'bullet' && (
         <span className="text-text-faint mt-1 text-sm select-none flex-none">•</span>

@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
-import { Download, Save, Loader, Cloud, FileCode2, CheckSquare, Trash2, Copy, Search } from 'lucide-react'
+import { Download, Save, Loader, Cloud, FileCode2, CheckSquare, Trash2, Copy, Search, History, MoreHorizontal } from 'lucide-react'
 import EditorWorkspace from './EditorWorkspace'
 import EditorSearchBar from './EditorSearchBar'
 import EditorTodoControls from './EditorTodoControls'
@@ -11,6 +11,8 @@ import useSettingsStore from '../../store/settingsStore'
 import useTodoStore from '../../store/todoStore'
 import ExportModal from '../notes/ExportModal'
 import CanvasExportModal from '../canvas/CanvasExportModal'
+import NoteHistoryModal from './NoteHistoryModal'
+import MenuButton from '../common/MenuButton'
 import { isPersistBusy, editorActionLabel } from '../../lib/notePersistStatus'
 import { parseBlocks } from '../../lib/blocks'
 import { countNoteTodoBlocks } from '../../lib/noteTodoView'
@@ -18,7 +20,7 @@ import { findEditorMatches, isInvalidSearch } from '../../lib/editorSearch'
 import useEditorSearchStore from '../../store/editorSearchStore'
 import { isMac } from '../../lib/platform'
 import { getActiveTabNoteId } from '../../lib/editorTabs'
-import { EDITOR_TOOLBAR_HEIGHT, MAC_TITLEBAR_HEIGHT } from '../../lib/editorLayout'
+import { EDITOR_TOOLBAR_HEIGHT } from '../../lib/editorLayout'
 import { SidebarOpenButton } from '../layout/SidebarToggle'
 import { isCanvasNote } from '../../lib/noteCanvas'
 
@@ -58,6 +60,7 @@ export default function EditorPage() {
   const [matchIndex, setMatchIndex] = useState(0)
   const [searchNavigate, setSearchNavigate] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const searchInputRef = useRef(null)
   const selectionApiRef = useRef(null)
@@ -200,6 +203,22 @@ export default function EditorPage() {
     return () => document.removeEventListener('keydown', h, true)
   }, [activeTabNoteId])
 
+  // ⌘1–⌘8 / Ctrl+1–8 pick a tab in the active pane, ⌘9 the last one (like browsers).
+  useEffect(() => {
+    const h = (e) => {
+      if (!(isMac ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey || !/^Digit[1-9]$/.test(e.code)) return
+      const { panes: ps, activePaneId: pid, selectTab } = useNoteStore.getState()
+      const tabs = ps[pid]?.tabs || []
+      const n = Number(e.code.slice(5))
+      const tab = n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]
+      if (!tab) return
+      e.preventDefault()
+      selectTab(pid, tab.id)
+    }
+    document.addEventListener('keydown', h)
+    return () => document.removeEventListener('keydown', h)
+  }, [])
+
   // Command palette "in text" hits open the find widget on the searched text.
   useEffect(() => {
     const h = (e) => {
@@ -247,7 +266,10 @@ export default function EditorPage() {
   }, [])
 
   const handleRemoveAllLines = useCallback(() => {
-    selectionApiRef.current?.removeAll?.()
+    const api = selectionApiRef.current
+    // Removing the whole note is one click away from data loss; a selection is explicit already.
+    if (!api?.hasSelection?.() && !window.confirm(`Remove every line of this note?\n\nYou can undo with ${isMac ? '⌘' : 'Ctrl+'}Z.`)) return
+    api?.removeAll?.()
   }, [])
 
   const handleCopyLines = useCallback(async () => {
@@ -272,16 +294,13 @@ export default function EditorPage() {
 
   return (
     <div className="flex flex-col h-full">
-      {isMac && (
-        <div className="flex-none titlebar" style={{ height: MAC_TITLEBAR_HEIGHT }} />
-      )}
-      <div className="border-b border-border bg-primary/80 backdrop-blur-sm flex-none">
-        <div
-          className="no-drag flex items-center gap-4 px-6 flex-none"
-          style={{ height: EDITOR_TOOLBAR_HEIGHT }}
-        >
+      <div
+        className="relative z-30 border-b border-border bg-primary/80 backdrop-blur-sm flex-none"
+        style={{ height: EDITOR_TOOLBAR_HEIGHT }}
+      >
+        <div className="drag-region h-full flex items-center gap-4 px-6">
           {!sidebarOpen && (
-            <SidebarOpenButton className="flex-none" />
+            <SidebarOpenButton className={`flex-none ${isMac ? 'ml-14' : ''}`} />
           )}
 
           <div className="flex-1 min-w-0 flex items-center gap-2.5">
@@ -306,46 +325,22 @@ export default function EditorPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleSelectAllLines}
+                  onClick={() => setHistoryOpen(true)}
                   disabled={!activeTabNoteId}
-                  title="Select all lines"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-label text-text-faint
-                             hover:bg-surface hover:text-text transition-all disabled:opacity-40"
+                  title="Version history"
+                  className="p-1.5 rounded-lg text-text-faint hover:bg-surface hover:text-text transition-all disabled:opacity-40"
                 >
-                  <CheckSquare size={13} />
-                  Select all
+                  <History size={14} />
                 </button>
-                <button
-                  type="button"
-                  onClick={handleRemoveAllLines}
-                  disabled={!activeTabNoteId}
-                  title="Remove selected lines (or all if none selected)"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-label text-text-faint
-                             hover:bg-surface hover:text-tag-important transition-all disabled:opacity-40"
-                >
-                  <Trash2 size={13} />
-                  Remove all
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyLines}
-                  disabled={!activeTabNoteId}
-                  title="Copy selected lines (or all if none selected)"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-label text-text-faint
-                             hover:bg-surface hover:text-text transition-all disabled:opacity-40"
-                >
-                  <Copy size={13} />
-                  Copy
-                </button>
-                <span className="w-px h-4 bg-border mx-0.5" aria-hidden />
               </>
             )}
 
             <button
               onClick={handleManualSave}
               disabled={!activeTabNoteId || (isCloudNote ? persistBusy : (!isDirty && !persistBusy)) || persistBusy}
-              title={isCloudNote ? 'Sync to Google Drive' : undefined}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label transition-all ${
+              title={`${actionLabel}${isCloudNote ? ' to Google Drive' : ''} (${isMac ? '⌘' : 'Ctrl+'}S)`}
+              aria-label={actionLabel}
+              className={`relative p-1.5 rounded-lg transition-all ${
                 persistBusy
                   ? 'text-accent cursor-wait'
                   : isCloudNote || isDirty
@@ -354,38 +349,30 @@ export default function EditorPage() {
               }`}
             >
               {persistBusy
-                ? <Loader size={13} className="animate-spin" />
+                ? <Loader size={14} className="animate-spin" />
                 : isCloudNote
-                  ? <Cloud size={13} />
-                  : <Save size={13} />}
-              {actionLabel}
+                  ? <Cloud size={14} />
+                  : <Save size={14} />}
+              {isDirty && !persistBusy && (
+                <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accent" aria-hidden />
+              )}
             </button>
 
-            {!isCanvas && (
-              <button
-                onClick={() => setShowSource(s => !s)}
-                disabled={!activeTabNoteId}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label transition-all ${
-                  showSource
-                    ? 'text-accent bg-accent/10'
-                    : 'text-text-faint hover:bg-surface hover:text-text disabled:opacity-40'
-                }`}
-                title={showSource ? 'Close source view' : 'Open source view'}
-              >
-                <FileCode2 size={13} />
-                Source
-              </button>
-            )}
-
-            <button
-              onClick={() => setShowExport(true)}
+            <MenuButton
+              icon={<MoreHorizontal size={15} />}
+              title="More actions"
               disabled={!activeTabNoteId}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-label text-text-faint
-                         hover:bg-surface hover:text-text transition-all disabled:opacity-40"
-            >
-              <Download size={13} />
-              Export
-            </button>
+              items={[
+                ...(!isCanvas ? [
+                  { label: 'Select all lines', Icon: CheckSquare, onClick: handleSelectAllLines },
+                  { label: 'Copy lines', hint: 'selection or all', Icon: Copy, onClick: handleCopyLines },
+                  { label: 'Remove lines', hint: 'selection or all', Icon: Trash2, danger: true, onClick: handleRemoveAllLines },
+                  'divider',
+                  { label: showSource ? 'Hide source' : 'Show source', Icon: FileCode2, active: showSource, onClick: () => setShowSource(v => !v) },
+                ] : []),
+                { label: 'Export…', Icon: Download, onClick: () => setShowExport(true) },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -450,6 +437,7 @@ export default function EditorPage() {
           title={activeNote?.name || 'note'}
         />
       )}
+      <NoteHistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} noteId={activeTabNoteId} />
     </div>
   )
 }
