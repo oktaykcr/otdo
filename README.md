@@ -42,24 +42,34 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 
 ### Notes & editor
 - **Two note types** — **Note** (markdown / block editor) and **Canvas** (shapes + arrows, `.canvas.json`)
-- **Block editor** — Paragraph, headings (H1–H3), lists, quote, code, table, divider, link, todo; `/today` `/date` `/time` inserts
+- **Block editor** — Paragraph, headings (H1–H3), lists, quote, callout, code, table, divider, link, todo; `/today` `/date` `/time` inserts
 - **Paste or drop images** — `⌘V` / `Ctrl+V` an image (screenshot, copied picture) or drag image files onto a note; it is stored as a file in `<notes folder>/.otdo-assets/` and linked with standard markdown `![](.otdo-assets/….png)`
-- **Slash commands** — `/` to insert blocks; todos support priority, due date, and reminder form
+- **Slash commands** — `/` to insert blocks (your 3 most recent commands are listed first); todos support priority, due date, and reminder form
+- **Block handle** — hover a line for the ⠿ handle: drag it to reorder (drags the selected lines when the line is in a selection), click it for *Turn into* (text / headings / lists / quote / callout), *Duplicate*, *Move up/down*, *Copy text*, *Delete* (with undo). `⌥↑` / `⌥↓` move the line or selected lines, `⌘D` duplicates them, `Tab` / `⇧Tab` indent all selected list lines
+- **Collapsible headings & outline** — the arrow beside a heading folds its section (until the next heading of the same or higher level; remembered per note); wide windows show a heading outline at the right, click to jump
+- **Callouts** — `> [!info]`, `> [!tip]`, `> [!warning]`, `> [!danger]` lines render as coloured boxes (`/callout`); click the icon to change the type
+- **Smart URL paste** — pasting a URL over selected text makes `[text](url)`; pasting it elsewhere makes a link labelled with the address
 - **Inline formatting** — Bold, italic, strikethrough, code, color, link; floating toolbar + shortcuts (`⌘B` / `⌘I` / `⌘K` …)
 - **Note mentions** — `@` to link other notes; edges appear in Graph
 - **#tags** — Free-form tags via NoteTagsBar; used in search and command palette
 - **Pin & appearance** — Sidebar pin order; icon + color labels (Important / Warning / Info / Temp)
 - **Tabs & split** — Multiple tabs, split right/down, tab pin, context menu
-- **Source view** — Raw markdown panel (markdown notes only)
+- **Source view** — Raw markdown panel (markdown notes only), in the toolbar's **⋯** menu with select / copy / remove lines (removing a whole note asks first) and Export
+- **Compact chrome** — Toolbar sits in the window title row (drag it to move the window), sidebar sections are an icon strip at the bottom, status bar shows *Edited … ago* and the word count (details on hover); new notes start empty instead of repeating the name as a heading
+- **Undo toast** — Deleting or moving a todo from its header shows an *Undo* toast for 6 s
+- **Welcome card** — First run shows three steps: choose notes folder, open today's note, quick-add shortcut
+- **Tabs** — `⌘1`…`⌘8` / `Ctrl+1`…`8` jump to a tab, `⌘9` to the last one
 - **Find & replace** — `⌘F` / `Ctrl+F` (or the search icon) opens a VS Code style find box over the editor; `⌘⌥F` / `Ctrl+H` adds the replace row. Match case / whole word / **regex** toggles (`⌥C` `⌥W` `⌥R`), Enter / Shift+Enter move between matches, **Replace** and **Replace all** (`⌘↵`, regex groups `$1` work), undo with `⌘Z`; covers block text, table cells and todo title / description
 - **Todo filter / sort** — Status filter and Priority / Due / Created sort
-- **Command palette** — Open notes, search **inside note text** (opens the note with the find box on the match), New Local/Drive Note, **quick reminder** (`remind` / `hatırlat`)
+- **Command palette** — Recently opened notes first, open notes, search **inside note text** (opens the note with the find box on the match), New Local/Drive Note, **quick reminder** (`remind` / `hatırlat`)
 - **Autosave** — Configurable delay for local + Drive
 - **Folder tree** — Local / Drive sections, drag-and-drop reorder, nested folders; deleting a folder moves its notes to Trash and removes the (now empty) folder from disk
 - **Notes folder scan** — Existing `.md` / `.canvas.json` files under the Notes Folder Path are picked up on every launch; **Sync from folder** in Settings → Local Storage does it on demand
 - **Trash** — Soft delete to `.otdo-trash`; restore, permanent delete, empty trash; retention 7–60 days
 - **Calendar notes** — Journal notes from the sidebar calendar (`calendar` folder); today's note offers to **move unfinished todos** from earlier day notes into it
 - **Graph** — `@mention` relationship map (zoom / pan / fit)
+- **Backlinks** — *Linked from* list under each note shows the notes that `@mention` it, with the line, click to open
+- **Version history** — The history icon in the toolbar lists earlier versions of a note (kept on save, at most every 10 minutes, last 50); preview and restore, the current text is kept as a version first
 - **Export** — Markdown: HTML, PDF, PNG, JPG, MD · Canvas: PNG, JPG, JSON
 
 ### Canvas
@@ -74,6 +84,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 - **Quick controls** — Priority and status badges in the todo header open a menu to change them, and *Move to note* / *Delete* icons sit next to them, all without expanding the todo
 - **Dates** — Start, Due, Cancel
 - **Repeating todos** — Repeat daily / weekly / monthly (Todo options → Schedule → Repeat); completing one adds the next copy with the next due date to that day's note
+- **Upcoming** — Sidebar → *Upcoming* lists overdue todos and those due in the next 7 days, grouped by day (Overdue / Today / Tomorrow / weekday); like the dashboard lists, each row has a checkbox and priority / status menus, and `↑↓` / `Space` / `Enter` move, complete and open the note
 - **Reminders** — Once / Hourly / Daily / Weekly / Monthly
 - **Move to note** — The ⇄ icon in the todo header moves the todo (same status, dates, reminder) into another note
 - **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note (todos understand dates like `tomorrow 15:00`, `friday`, `every monday 10am`, `yarın`, `her gün`), and a *Today* tab lists that note's todos with a search box so you can find, tick off or change their status; right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
@@ -131,6 +142,8 @@ npm run icons:mac    # Generate macOS icon
 
 node scripts/check-natural-dates.mjs   # Self-check: quick-add date parsing
 node scripts/check-editor-search.mjs   # Self-check: find / replace matching
+node scripts/check-note-history.mjs    # Self-check: backlinks + history snapshot rules
+node scripts/check-block-ops.mjs       # Self-check: move / duplicate / indent / folds / URL paste / callouts
 ```
 
 `npm run dev` → Vite at `http://localhost:5173`, Electron window opens automatically.
@@ -218,7 +231,7 @@ npm run build:mac
 |-------|-----------|-------------|
 | `/` | `EditorPage` | Block / canvas editor, tabs, split, search, export |
 | `/dashboard` | `DashboardPage` | Stats, XP, activity report (daily / monthly / yearly + full-year export), merge todos |
-| `/todos/:filter` | `TodoListPage` | Temporary todo list from a dashboard card (`open`, `dueToday`, `overdue`, `withDueDate`, `highPriority`) |
+| `/todos/:filter` | `TodoListPage` | Temporary todo list from a dashboard card (`open`, `dueToday`, `overdue`, `withDueDate`, `highPriority`); `upcoming` (sidebar *Upcoming*) groups overdue + next 7 days by day |
 | `/notifications` | `NotificationsPage` | Active reminders + history |
 | `/graph` | `GraphPage` | `@mention` note graph |
 | `/help` | `HelpPage` | XP, shortcuts, remind examples |
@@ -253,6 +266,7 @@ Renderer (React + Zustand)  ←→  Preload (contextBridge)  ←→  Main (Elect
 | Markdown notes | `notesPath` | `.md` |
 | Canvas notes | `notesPath` | `.canvas.json` |
 | Trashed notes | `notesPath/.otdo-trash` | same + meta `deletedAt` |
+| Note versions | `notesPath/.otdo-history/<noteId>` | `<epoch-ms>.md` |
 | Pasted / dropped images | `notesPath/.otdo-assets` | `.png` `.jpg` `.gif` `.webp` |
 | Note/folder meta + editor layout | `electron-store` → `notesMeta` | JSON |
 | Todos | `electron-store` → `todos` | JSON |
@@ -332,7 +346,8 @@ otdo/
 │   └── lib/                 # blocks, noteCanvas, noteTrash, gamification,
 │                            # remindCommandParser, noteGraph, reminderSounds,
 │                            # notesFolderScan, appBackup, todoNaturalDate,
-│                            # editorSearch, noteImages, quickAdd, …
+│                            # editorSearch, noteImages, quickAdd, noteHistory,
+│                            # blockOps, recentNotes, …
 ├── USER_GUIDE.md
 ├── CLAUDE.md                # Agent / developer notes
 └── package.json

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import {
   FolderOpen, Folder, Plus, Settings, HardDrive, Cloud, GitBranch, Bell,
   ChevronRight, ChevronDown, Trash2, ArrowRight, ArrowLeft, Loader, Pin,
-  LayoutDashboard, CircleHelp, FoldVertical, UnfoldVertical, RotateCcw,
+  LayoutDashboard, CalendarClock, CircleHelp, FoldVertical, UnfoldVertical, RotateCcw,
 } from 'lucide-react'
 import useNoteStore from '../../store/noteStore'
 import useSettingsStore from '../../store/settingsStore'
@@ -18,7 +18,7 @@ import NewNoteModal from '../notes/NewNoteModal'
 import SidebarCalendar from './SidebarCalendar'
 
 import { isMac } from '../../lib/platform'
-import { MAC_TITLEBAR_HEIGHT, SIDEBAR_BRAND_HEIGHT, EDITOR_META_HEIGHT } from '../../lib/editorLayout'
+import { SIDEBAR_BRAND_HEIGHT, EDITOR_META_HEIGHT, EDITOR_TAB_BAR_HEIGHT } from '../../lib/editorLayout'
 import { notesInFolder, foldersInParent, isFolderDescendant, compareNotes } from '../../lib/noteOrder'
 import { trashedNotes, daysUntilPurge } from '../../lib/noteTrash'
 import { SidebarCloseButton } from './SidebarToggle'
@@ -929,14 +929,15 @@ function SidebarLevelBar({ onClick }) {
       type="button"
       onClick={onClick}
       title={`${title.name} · Level ${level} · ${progress.currentXp}/${progress.neededXp} XP`}
-      className="w-full flex-none px-3 py-2 border-b border-border text-left
+      className="w-full flex-none flex flex-col justify-center px-3 border-b border-border text-left
                  hover:bg-surface2/50 transition-colors group"
+      style={{ height: EDITOR_TAB_BAR_HEIGHT }}
     >
       <div
         key={xpPulseAt || 'idle'}
-        className={`rounded-md -mx-1 px-1 ${xpPulseAt ? 'animate-xp-pulse' : ''}`}
+        className={`self-stretch rounded-md -mx-1 px-1 ${xpPulseAt ? 'animate-xp-pulse' : ''}`}
       >
-        <div className="flex items-center justify-between gap-2 mb-1.5 min-w-0">
+        <div className="flex items-center justify-between gap-2 mb-1 min-w-0 leading-4">
           <span className="text-label text-text-muted truncate group-hover:text-text transition-colors">
             {title.name}
           </span>
@@ -984,7 +985,8 @@ export default function Sidebar() {
   const isNotifications = location.pathname === '/notifications'
   const isDashboard = location.pathname === '/dashboard'
   const isHelp = location.pathname === '/help'
-  const isOverlay = isSettings || isGraph || isNotifications || isDashboard || isHelp
+  const isUpcoming = location.pathname === '/todos/upcoming'
+  const isOverlay = isSettings || isGraph || isNotifications || isDashboard || isHelp || location.pathname.startsWith('/todos/')
 
   const exitOverlay = () => {
     if (isOverlay) navigate('/')
@@ -1020,17 +1022,19 @@ export default function Sidebar() {
 
   return (
     <aside className="w-60 h-full flex flex-col bg-surface border-r border-border overflow-hidden">
-      {isMac && (
-        <div className="flex-none titlebar" style={{ height: MAC_TITLEBAR_HEIGHT }} />
-      )}
-
       <div
-        className="flex items-center gap-2.5 px-3 flex-none border-b border-border cursor-pointer hover:bg-surface2/50 transition-colors"
+        className={`drag-region flex items-center gap-2 flex-none border-b border-border pr-3 ${isMac ? 'pl-[84px]' : 'pl-3'}`}
         style={{ height: SIDEBAR_BRAND_HEIGHT }}
-        onClick={exitOverlay}
       >
-        <AppLogo size={24} />
-        <span className="text-body-sm font-semibold text-text flex-1 min-w-0 truncate">OTDO</span>
+        <button
+          type="button"
+          onClick={exitOverlay}
+          title="Back to notes"
+          className="flex items-center gap-2 min-w-0 flex-1 rounded-lg px-1 py-1 hover:bg-surface2/50 transition-colors"
+        >
+          <AppLogo size={22} />
+          <span className="text-body-sm font-semibold text-text truncate">OTDO</span>
+        </button>
         <SidebarCloseButton className="no-drag" />
       </div>
 
@@ -1120,91 +1124,42 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <div
-        className="flex-none border-t border-border"
-        style={{ height: EDITOR_META_HEIGHT }}
-      >
-        <button
-          type="button"
-          onClick={() => navigate(isDashboard ? '/' : '/dashboard')}
-          className={`w-full h-full flex items-center gap-2 px-6 text-body-sm transition-colors ${
-            isDashboard ? 'bg-accent/20 text-accent' : 'text-text-faint hover:bg-surface2 hover:text-text'
-          }`}
-        >
-          <LayoutDashboard size={15} />
-          Dashboard
-        </button>
-      </div>
-
-      <div
-        className="flex-none border-t border-border"
-        style={{ height: EDITOR_META_HEIGHT }}
-      >
-        <button
-          type="button"
-          onClick={() => navigate(isNotifications ? '/' : '/notifications')}
-          className={`w-full h-full flex items-center gap-2 px-6 text-body-sm transition-colors relative ${
-            isNotifications ? 'bg-accent/20 text-accent' : 'text-text-faint hover:bg-surface2 hover:text-text'
-          }`}
-        >
-          <Bell size={15} />
-          Notifications
-          {unreadCount > 0 && (
-            <span className="ml-auto text-label bg-accent text-white min-w-[1.125rem] h-[1.125rem] px-1 rounded-full flex items-center justify-center tabular-nums">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          )}
-        </button>
-      </div>
-
-      <div
-        className="flex-none border-t border-border"
-        style={{ height: EDITOR_META_HEIGHT }}
-      >
-        <button
-          type="button"
-          onClick={() => navigate(isGraph ? '/' : '/graph')}
-          className={`w-full h-full flex items-center gap-2 px-6 text-body-sm transition-colors ${
-            isGraph ? 'bg-accent/20 text-accent' : 'text-text-faint hover:bg-surface2 hover:text-text'
-          }`}
-        >
-          <GitBranch size={15} />
-          Graph
-        </button>
-      </div>
-
       <SidebarCalendar onNoteOpen={exitOverlay} />
 
-      <div
-        className="flex-none border-t border-border"
+      <nav
+        aria-label="App sections"
+        className="flex-none flex items-center justify-between px-3 border-t border-border"
         style={{ height: EDITOR_META_HEIGHT }}
       >
-        <button
-          type="button"
-          onClick={() => navigate(isHelp ? '/' : '/help')}
-          className={`w-full h-full flex items-center gap-2 px-6 text-body-sm transition-colors ${
-            isHelp ? 'bg-accent/20 text-accent' : 'text-text-faint hover:bg-surface2 hover:text-text'
-          }`}
-        >
-          <CircleHelp size={15} />
-          Help
-        </button>
-      </div>
-
-      <div
-        className="flex-none border-t border-border"
-        style={{ height: EDITOR_META_HEIGHT }}
-      >
-        <button
-          onClick={() => navigate(isSettings ? '/' : '/settings')}
-          className={`w-full h-full flex items-center gap-2 px-6 text-body-sm transition-colors ${
-            isSettings ? 'bg-accent/20 text-accent' : 'text-text-faint hover:bg-surface2 hover:text-text'
-          }`}
-        >
-          <Settings size={15} />
-          Settings
-        </button>
-      </div>
+        {[
+          { path: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard, active: isDashboard },
+          { path: '/todos/upcoming', label: 'Upcoming', Icon: CalendarClock, active: isUpcoming },
+          { path: '/notifications', label: 'Notifications', Icon: Bell, active: isNotifications, badge: unreadCount },
+          { path: '/graph', label: 'Graph', Icon: GitBranch, active: isGraph },
+          { path: '/help', label: 'Help', Icon: CircleHelp, active: isHelp },
+          { path: '/settings', label: 'Settings', Icon: Settings, active: isSettings },
+        ].map(({ path, label, Icon, active, badge }) => (
+          <button
+            key={path}
+            type="button"
+            onClick={() => navigate(active ? '/' : path)}
+            title={label}
+            aria-label={label}
+            aria-current={active ? 'page' : undefined}
+            className={`relative p-1.5 rounded-lg transition-colors ${
+              active ? 'bg-accent/20 text-accent' : 'text-text-faint hover:bg-surface2 hover:text-text'
+            }`}
+          >
+            <Icon size={16} />
+            {badge > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 text-[10px] leading-none bg-accent text-white min-w-[1rem] h-4 px-1
+                               rounded-full flex items-center justify-center tabular-nums">
+                {badge > 99 ? '99+' : badge}
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
 
       <NewNoteModal open={newLocalNote} onClose={() => setNewLocalNote(false)} folderId={null}
         cloudSync={false} onCreated={handleNoteCreated} />

@@ -204,7 +204,11 @@
   -webkit-app-region: drag;
   @apply bg-surface;
 }
+.drag-region {
+  -webkit-app-region: drag;
+}
 .no-drag,
+.drag-region button, .drag-region input, .drag-region a, .drag-region select, .drag-region [role=button],
 .titlebar button, .titlebar input, .titlebar a, .titlebar select, .titlebar textarea, .titlebar .no-drag {
   -webkit-app-region: no-drag;
 }

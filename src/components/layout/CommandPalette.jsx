@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { getRecentNoteIds } from '../../lib/recentNotes'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Search, Cloud, HardDrive, Plus, Pin, Bell, AlertCircle, FileText } from 'lucide-react'
 import useNoteStore from '../../store/noteStore'
@@ -84,21 +85,31 @@ export default function CommandPalette() {
       )
     }).map(action => ({ kind: 'action', action }))
 
+    // Recently opened notes first, then pinned, then by name.
+    const recentIds = getRecentNoteIds()
+    const rank = id => { const i = recentIds.indexOf(id); return i === -1 ? Infinity : i }
     const noteItems = notes
       .filter(n => !n.deletedAt && noteMatchesSearchQuery(n, q))
       .sort((a, b) => {
+        const r = rank(a.id) - rank(b.id)
+        if (r && !Number.isNaN(r)) return r
         const aPin = a.pinned ? 1 : 0
         const bPin = b.pinned ? 1 : 0
         if (bPin !== aPin) return bPin - aPin
         return a.name.localeCompare(b.name)
       })
-      .map(note => ({ kind: 'note', note }))
+      .map(note => ({ kind: 'note', note, recent: rank(note.id) < 5 }))
 
     const named = new Set(noteItems.map(i => i.note.id))
     const contentItems = findContentMatches(
       notes.filter(n => !n.deletedAt && !named.has(n.id)), contents, q
     ).map(m => ({ kind: 'content', ...m }))
 
+    // Empty query: jump straight back to recent notes; actions follow.
+    if (!q) {
+      const recent = noteItems.filter(i => i.recent)
+      return [...recent, ...actions, ...noteItems.filter(i => !i.recent), ...contentItems]
+    }
     return [...actions, ...noteItems, ...contentItems]
   }, [notes, query, remindParsed, contents])
 
@@ -332,6 +343,9 @@ export default function CommandPalette() {
                         <Icon size={15} strokeWidth={1.75} />
                       </div>
                       <span className="flex-1 text-body-sm text-text truncate">{note.name}</span>
+                      {item.recent && !query.trim() && (
+                        <span className="text-label text-text-faint flex-none">Recent</span>
+                      )}
                       {note.pinned && (
                         <Pin size={12} className="flex-none text-accent rotate-45" />
                       )}

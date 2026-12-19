@@ -389,7 +389,7 @@ export default function SettingsPage() {
       <div className="max-w-3xl mx-auto px-6 py-8">
         <div className="flex items-center gap-3 mb-8">
           {!sidebarOpen && (
-            <SidebarOpenButton className={isMac ? 'ml-12' : ''} />
+            <SidebarOpenButton className={isMac ? 'ml-16' : ''} />
           )}
           <button
             onClick={() => navigate('/')}

@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { snapshotNoteVersion, deleteNoteHistory } from '../lib/noteHistory'
+import { pushRecentNote } from '../lib/recentNotes'
 import { scanNotesFolder } from '../lib/notesFolderScan'
 import { buildFolderPath, buildNotePath, renameNotePath } from '../lib/notePaths'
 import { uploadNoteToDrive, deleteNoteFromDrive, listDriveFolderNotes, downloadDriveNoteContent } from '../lib/driveSync'
@@ -402,6 +404,7 @@ const useNoteStore = create((set, get) => {
   activePaneId: createDefaultEditorLayout().activePaneId,
   noteDrafts: {},
   noteRevs: {}, // bumped by writeNoteContent so open editors re-parse
+  loaded: false,
 
   init: async () => {
     const meta = await loadMeta()
@@ -437,6 +440,7 @@ const useNoteStore = create((set, get) => {
       activeNoteId: null,
       activeContent: '',
       isDirty: false,
+      loaded: true,
     })
 
     if (needsSortBackfill || needsFolderSortBackfill) {
@@ -801,6 +805,7 @@ const useNoteStore = create((set, get) => {
       if (basePath) filePath = buildNotePath(basePath, note, get().folders)
     }
     if (isElectron && filePath) {
+      await snapshotNoteVersion(noteId, filePath, content)
       const result = await writeNoteFile(filePath, content)
       if (!result.ok) return result
     } else {
@@ -890,6 +895,13 @@ const useNoteStore = create((set, get) => {
       await get().writeNoteContent(noteId, kept.join('\n'))
     }
     return { ok: true, count: items.length }
+  },
+
+  removeTodoFromNote: async (noteId, todoId) => {
+    const current = await get().readNoteContent(noteId)
+    const marker = `<!--todo:${todoId}-->`
+    if (!current.includes(marker)) return { ok: true }
+    return get().writeNoteContent(noteId, current.split('\n').filter(l => !l.includes(marker)).join('\n'))
   },
 
   moveTodoToNote: async (todoId, title, targetNoteId) => {
@@ -1320,6 +1332,7 @@ const useNoteStore = create((set, get) => {
     if (note.path && isElectron) {
       await window.api.fs.deleteFile(note.path)
     }
+    await deleteNoteHistory(id)
 
     try {
       localStorage.removeItem(`otdo-note-${id}`)
@@ -1523,6 +1536,7 @@ const useNoteStore = create((set, get) => {
   openNote: async (id) => {
     const note = get().notes.find(n => n.id === id)
     if (!note || isNoteTrashed(note)) return
+    pushRecentNote(id)
 
     const paneId = get().activePaneId
     const pane = get().panes[paneId]
@@ -1631,6 +1645,7 @@ const useNoteStore = create((set, get) => {
         }
 
         if (filePath) {
+          await snapshotNoteVersion(activeNoteId, filePath, activeContent)
           const result = await writeNoteFile(filePath, activeContent)
           if (!result.ok) {
             if (!quiet || !isCloud) {

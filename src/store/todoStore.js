@@ -61,6 +61,18 @@ const useTodoStore = create(
       useNotificationStore.getState().refreshActiveReminders()
     },
 
+    // Puts back a deleted todo record as it was (undo).
+    restoreTodo: async (todo) => {
+      if (!todo || get().todos.some(t => t.id === todo.id)) return
+      const todos = [...get().todos, todo]
+      set({ todos })
+      await persistTodos(todos)
+      if (todo.reminder?.enabled) {
+        await syncTodoReminder(todo, await loadAppSettings())
+        useNotificationStore.getState().refreshActiveReminders()
+      }
+    },
+
     addTodo: async (data) => {
       const { title, description } = applyLongTitleDescription({
         title: data.title,

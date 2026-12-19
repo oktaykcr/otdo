@@ -3,7 +3,7 @@ import {
   Heading1, Heading2, Heading3,
   List, ListOrdered, Quote, Code2,
   Minus, CheckSquare, Table, Link2,
-  ChevronLeft, Plus, Calendar, CalendarDays, Clock,
+  ChevronLeft, Plus, Calendar, CalendarDays, Clock, Info, History,
 } from 'lucide-react'
 import { TODO_PRIORITY, fromDateTimeLocalValue } from '../../lib/todoStatus'
 import { getSlashDateTimeInsert } from '../../lib/slashDateTime'
@@ -16,6 +16,7 @@ const COMMANDS = [
   { id: 'h2',        label: 'Heading 2',     desc: 'Section title',          icon: Heading2,    cat: 'Text',      type: 'h2' },
   { id: 'h3',        label: 'Heading 3',     desc: 'Subsection',             icon: Heading3,    cat: 'Text',      type: 'h3' },
   { id: 'quote',     label: 'Blockquote',    desc: 'Quoted text',            icon: Quote,       cat: 'Text',      type: 'quote' },
+  { id: 'callout',   label: 'Callout',       desc: 'Coloured note box (info, tip, warning, danger)', icon: Info, cat: 'Text', type: 'callout', searchTerms: ['note', 'warning', 'tip', 'alert', 'uyarı', 'not'] },
   { id: 'link',      label: 'Link',          desc: 'Hyperlink',              icon: Link2,       cat: 'Text',      type: 'link' },
   { id: 'codeblock', label: 'Code Block',    desc: 'Multi-line code',        icon: Code2,       cat: 'Text',      type: 'block' },
   // Lists
@@ -57,6 +58,15 @@ const COMMANDS = [
 ]
 
 const CATEGORIES = ['Text', 'Lists', 'Structure', 'Todo', 'Insert']
+
+// Last used commands (ids, newest first) shown on top when the menu opens without a query.
+const RECENT_KEY = 'otdo-slash-recent'
+const readRecent = () => {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') } catch { return [] }
+}
+const pushRecent = (id) => {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...readRecent().filter(x => x !== id)].slice(0, 3))) } catch { /* convenience only */ }
+}
 
 // ─── Todo sub-form ──────────────────────────────────────────────────────────
 function TodoForm({ onSubmit, onBack }) {
@@ -267,15 +277,18 @@ export default function SlashMenu({ position, query, onSelect, onClose }) {
     )
   })
 
+  const recent = search ? [] : readRecent().map(id => COMMANDS.find(c => c.id === id)).filter(Boolean)
   const grouped = CATEGORIES.reduce((acc, cat) => {
-    const items = filtered.filter(c => c.cat === cat)
+    const items = filtered.filter(c => c.cat === cat && !recent.includes(c))
     if (items.length) acc.push({ cat, items })
     return acc
-  }, [])
+  }, recent.length ? [{ cat: 'Recent', items: recent }] : [])
 
-  const flat = filtered
+  // Keyboard order = display order.
+  const flat = grouped.flatMap(g => g.items)
 
   const handleSelect = useCallback((cmd) => {
+    pushRecent(cmd.id)
     if (cmd.type === 'todo') {
       setTodoCmd(cmd)
       return
@@ -374,7 +387,10 @@ export default function SlashMenu({ position, query, onSelect, onClose }) {
             {grouped.map(({ cat, items }) => (
               <div key={cat}>
                 <div className="px-3 pt-2.5 pb-1">
-                  <span className="text-label text-text-faint uppercase tracking-wider">{cat}</span>
+                  <span className="flex items-center gap-1 text-label text-text-faint uppercase tracking-wider">
+                    {cat === 'Recent' && <History size={11} />}
+                    {cat}
+                  </span>
                 </div>
                 {items.map(cmd => {
                   const globalIdx = flat.indexOf(cmd)

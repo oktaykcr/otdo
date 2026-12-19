@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import CommandPalette from './CommandPalette'
 import XpToastStack from '../common/XpToastStack'
+import UndoToast from '../common/UndoToast'
 import useSettingsStore from '../../store/settingsStore'
 
 export default function AppLayout() {
@@ -21,6 +22,7 @@ export default function AppLayout() {
       </main>
       <CommandPalette />
       <XpToastStack />
+      <UndoToast />
     </div>
   )
 }
