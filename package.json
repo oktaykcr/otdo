@@ -1,6 +1,6 @@
 {
   "name": "otdo",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "OTDO - Simple Todo & Note App",
   "author": "Oktay Kocer <oktaykocer@outlook.com>",
   "license": "MIT",
@@ -15,7 +15,10 @@
     "build:mac": "vite build && electron-builder --mac",
     "build:mac:unsigned": "vite build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac",
     "preview": "vite preview",
-    "electron": "node scripts/fix-electron-name.js && electron ."
+    "electron": "node scripts/fix-electron-name.js && electron .",
+    "test:unit": "node scripts/check-natural-dates.mjs && node scripts/check-editor-search.mjs && node scripts/check-note-history.mjs && node scripts/check-block-ops.mjs",
+    "test:ui": "vite build && playwright test",
+    "test": "npm run test:unit && npm run test:ui"
   },
   "dependencies": {
     "@uiw/react-md-editor": "^4.0.4",
@@ -34,6 +37,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^18.3.17",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",

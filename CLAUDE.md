@@ -18,7 +18,17 @@ npm run build:mac         # macOS signed build
 npm run build:mac:unsigned  # macOS unsigned (local test)
 npm run electron          # Electron against built dist
 npm run icons:mac         # Generate build/icon.icns
+npm test                  # Self-checks + Playwright UI tests (CI runs this on PRs)
 ```
+
+## UI tests
+- `tests/e2e/*.spec.js` (Playwright `_electron`), entry `tests/e2e/launch.cjs`, fixtures in `tests/e2e/fixtures.js` (fresh temp profile per test; `seed`, `win`, `otdo`)
+- Every new feature or bug fix gets a UI test in the matching spec; run `npm run test:ui` before committing
+- `launch.cjs` records notifications (`otdo.notifications()`), answers file dialogs with `otdo.dialogAnswer(path)` and captures native popup menus (`otdo.menu()`, `otdo.clickMenu(label)`); nothing real pops up
+- Sidebar / block drag & drop: `dragTo(src, dst, yFrac)` (synthetic HTML5 drag events)
+- Seed options: `notes` (`folder`, `calendarDate`, `pinned`, `tags`, `deletedAt`), `folders` (empty), `todos`, `settings`, `files` (unindexed files), `store` (other store keys); use a fixture function (`seed: async ({}, use) => …`) for time-relative values
+- Never use the system clipboard in tests (shared with the user / parallel workers): dispatch synthetic `paste` events
+- Find the main window via `otdo.mainWindow(...)` (lowest window id), not by URL — a loading bubble/panel has an empty URL
 
 ## Architecture
 

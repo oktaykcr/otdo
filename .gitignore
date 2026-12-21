@@ -48,3 +48,6 @@ desktop.ini
 coverage/
 # graphify output
 graphify-out/
+
+# Playwright UI tests
+test-results/

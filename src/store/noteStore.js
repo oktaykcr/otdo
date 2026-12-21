@@ -827,8 +827,8 @@ const useNoteStore = create((set, get) => {
   },
 
   appendToNote: async (noteId, lines) => {
-    const current = await get().readNoteContent(noteId)
-    return get().writeNoteContent(noteId, `${current.replace(/\s+$/, '')}\n${lines.join('\n')}\n`)
+    const current = (await get().readNoteContent(noteId)).replace(/\s+$/, '')
+    return get().writeNoteContent(noteId, `${current ? `${current}\n` : ''}${lines.join('\n')}\n`)
   },
 
   // todoId -> first live markdown note that links it (calendar notes win).

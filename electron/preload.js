@@ -82,7 +82,7 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.removeAllListeners('quick:request')
       ipcRenderer.on('quick:request', async (_event, msg) => {
         let result
-        try { result = await handler(msg) } catch (err) { result = { ok: false, error: err?.message || 'Failed' } }
+        try { result = await handler(msg) } catch (err) { result = { ok: false, error: err?.message || 'Failed', stack: err?.stack } }
         ipcRenderer.send('quick:response', msg.id, result)
       })
       return () => ipcRenderer.removeAllListeners('quick:request')
