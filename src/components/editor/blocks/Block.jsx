@@ -310,7 +310,7 @@ export default function Block({
     if (!focused) return
     if (['divider', 'todo', 'code', 'table', 'image'].includes(block.type)) return
 
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       const ta = ref.current
       if (!ta) return
 
@@ -326,6 +326,9 @@ export default function Block({
       ta.style.height = 'auto'
       ta.style.height = `${ta.scrollHeight}px`
     })
+    // A frame left over after focus moved to another line would pull focus back, and that line's frame
+    // would pull it again: two lines trading focus forever.
+    return () => cancelAnimationFrame(frame)
   }, [focused, block.id, block.type, cursorAt])
 
   useEffect(() => {

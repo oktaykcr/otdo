@@ -140,13 +140,19 @@ npm run build        # Production build (dist + electron-builder)
 npm run electron     # Electron against built dist
 npm run icons:mac    # Generate macOS icon
 
-node scripts/check-natural-dates.mjs   # Self-check: quick-add date parsing
-node scripts/check-editor-search.mjs   # Self-check: find / replace matching
-node scripts/check-note-history.mjs    # Self-check: backlinks + history snapshot rules
-node scripts/check-block-ops.mjs       # Self-check: move / duplicate / indent / folds / URL paste / callouts
+npm test             # Self-checks + UI tests (what CI runs on every PR)
+npm run test:unit    # Self-checks only (scripts/check-*.mjs)
+npm run test:ui      # vite build + Playwright UI tests against the real Electron app
+npx playwright test editor-blocks -g fold   # One file / one test (after a vite build)
 ```
 
 `npm run dev` → Vite at `http://localhost:5173`, Electron window opens automatically.
+
+### UI tests
+
+`tests/e2e/*.spec.js` drive the built app with Playwright's Electron support. Each test starts OTDO with a fresh temp profile and notes folder (`tests/e2e/fixtures.js`), so your real notes and settings are never touched, and checks both the UI and what lands on disk (`.md` files, `config.json`). Failures leave screenshots and an HTML report in `test-results/`.
+
+When you add a feature, add a test next to the related ones: seed data with `test.use({ seed: { notes, todos, settings } })`, then use `win` (main window) and `otdo` (`read`, `files`, `todos`, `config`, `window(hash)`, `mainWindow(method)`).
 
 ## Releases (GitHub Actions)
 
@@ -323,7 +329,8 @@ otdo/
 │   ├── reminderNotify.js
 │   └── telegramSend.js
 ├── scripts/                 # fix-electron-name, adhoc-sign, icons, check-*.mjs self-checks
-├── .github/workflows/       # release.yml (mac + windows installers)
+├── tests/e2e/               # Playwright UI tests (fixtures.js + *.spec.js)
+├── .github/workflows/       # release.yml (mac + windows installers), test.yml (npm test on PRs)
 ├── docs/screenshots/        # README images
 ├── docs/gifs/               # README feature GIFs
 ├── src/

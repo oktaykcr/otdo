@@ -217,7 +217,18 @@ function createWindow() {
   })
 
   hardenWebContents(mainWindow.webContents)
-  mainWindow.webContents.on('did-start-loading', () => { quickRendererReady = false })
+  // A reload or crashed renderer drops requests already sent to it: send them again once it is ready.
+  const requeueQuick = () => {
+    quickRendererReady = false
+    for (const p of quickPending.values()) p.sent = false
+  }
+  mainWindow.webContents.on('did-start-loading', requeueQuick)
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    logError('main', `Main renderer gone (${details.reason}); reloading`)
+    requeueQuick()
+    if (!isQuitting) mainWindow?.webContents.reload()
+  })
+  mainWindow.on('unresponsive', () => logError('main', 'Main window unresponsive'))
   // macOS: closing only hides the window so quick adds reach a live renderer without reloading it.
   mainWindow.on('close', (e) => {
     if (process.platform === 'darwin' && !isQuitting) {
@@ -284,9 +295,10 @@ function bubblePosition() {
   return { x: wa.x + wa.width - QUICK_BUBBLE - 24, y: wa.y + wa.height - QUICK_BUBBLE - 120 }
 }
 
-function createFloatingWindow(bounds, hash) {
+function createFloatingWindow(bounds, hash, extra = {}) {
   const win = new BrowserWindow({
     ...bounds,
+    ...extra,
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -343,8 +355,10 @@ function panelBounds() {
   return { ...clampToWorkArea(x, y, width, height), width, height }
 }
 
+// macOS: the panel is a non-activating NSPanel, so it takes the keyboard without activating OTDO
+// (activating would raise the main window or switch to its Space).
 function focusPanel() {
-  if (process.platform === 'darwin') app.focus({ steal: true })
+  if (process.platform !== 'darwin') app.focus({ steal: true })
   panelWindow.show()
   panelWindow.focus()
   panelWindow.webContents.send('quick:mode', 'panel')
@@ -356,7 +370,7 @@ function openQuickPanel() {
     return
   }
   if (!panelWindow) {
-    panelWindow = createFloatingWindow(panelBounds(), '/quick/panel')
+    panelWindow = createFloatingWindow(panelBounds(), '/quick/panel', process.platform === 'darwin' ? { type: 'panel' } : {})
     panelWindow.on('blur', () => panelWindow?.hide())
     panelWindow.on('closed', () => { panelWindow = null })
     panelWindow.once('ready-to-show', focusPanel)
@@ -408,6 +422,7 @@ function requestMain(type, payload) {
     const id = crypto.randomUUID()
     const timer = setTimeout(() => {
       quickPending.delete(id)
+      logError('quick', `${type}: OTDO did not respond (mainWindow ${mainWindow ? 'exists' : 'missing'}, ready ${quickRendererReady})`)
       resolve({ ok: false, error: 'OTDO did not respond' })
     }, 20000)
     quickPending.set(id, { msg: { id, type, payload }, sent: false, resolve: r => { clearTimeout(timer); resolve(r) } })
@@ -460,6 +475,7 @@ ipcMain.on('quick:response', (e, id, result) => {
   const p = quickPending.get(id)
   if (!p) return
   quickPending.delete(id)
+  if (!result?.ok) logError('quick', `${p.msg.type}: ${result?.stack || result?.error || 'no result'}`)
   p.resolve(result && typeof result === 'object' ? result : { ok: false })
 })
 ipcMain.handle('quick:submit', (_e, payload) => {
