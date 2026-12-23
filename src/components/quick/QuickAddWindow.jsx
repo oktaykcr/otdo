@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { CheckSquare, StickyNote, X, AppWindow, ListTodo, Search } from 'lucide-react'
+import { CheckSquare, StickyNote, X, AppWindow, ListTodo, Search, Link } from 'lucide-react'
 import AppLogo from '../common/AppLogo'
 import { TODO_PRIORITY, TODO_STATUS } from '../../lib/todoStatus'
 import { parseTodoText } from '../../lib/todoNaturalDate'
+import { filterLinks } from '../../lib/noteLinks'
 
 const api = window.api?.quickAdd
-const KINDS = [['todo', 'Todo', CheckSquare], ['note', 'Note', StickyNote], ['today', 'Today', ListTodo]]
+const mod = window.api?.platform === 'darwin' ? '⌘' : 'Ctrl+'
+const KINDS = [['todo', 'Todo', CheckSquare], ['note', 'Note', StickyNote], ['today', 'Today', ListTodo], ['links', 'Links', Link]]
 
 // Rendered in the always-on-top windows: #/quick/bubble (draggable icon) and #/quick/panel (quick-add form).
 export default function QuickAddWindow() {
@@ -17,6 +19,7 @@ export default function QuickAddWindow() {
   const [text, setText] = useState('')
   const [flash, setFlash] = useState('')
   const [today, setToday] = useState(null)
+  const [links, setLinks] = useState(null)
   const inputRef = useRef(null)
   const drag = useRef(null)
   const busy = useRef(false)
@@ -30,12 +33,17 @@ export default function QuickAddWindow() {
   useEffect(() => {
     if (mode !== 'panel') return
     setFlash('')
-    setTimeout(() => inputRef.current?.focus(), 30)
-  }, [mode, shownAt])
+    setTimeout(() => inputRef.current?.focus(), 30) // the textarea, or the search box on Today
+  }, [mode, shownAt, kind])
 
   useEffect(() => {
     if (mode !== 'panel' || kind !== 'today') return
     api.today().then(r => (r?.ok ? setToday(r.todos) : setFlash(r?.error || 'Could not load')))
+  }, [mode, kind, shownAt])
+
+  useEffect(() => {
+    if (mode !== 'panel' || kind !== 'links') return
+    api.links().then(r => (r?.ok ? setLinks(r.links) : setFlash(r?.error || 'Could not load')))
   }, [mode, kind, shownAt])
 
   const setStatus = async (todo, status) => {
@@ -50,7 +58,7 @@ export default function QuickAddWindow() {
     : ''
 
   const submit = async () => {
-    if (!text.trim() || kind === 'today' || busy.current) return
+    if (!text.trim() || (kind !== 'todo' && kind !== 'note') || busy.current) return
     busy.current = true // a second Enter while waiting would add the same text twice
     setFlash('Adding…')
     const result = await api.submit({ kind, text, priority })
@@ -70,7 +78,7 @@ export default function QuickAddWindow() {
     }
   }
 
-  // Window-level so Esc and Cmd+K also work on the Today tab, where nothing has focus.
+  // Window-level so Esc, Cmd+K and Cmd+1-3 also work on the Today tab, where nothing has focus.
   useEffect(() => {
     if (mode !== 'panel') return
     const onKey = (e) => {
@@ -79,6 +87,12 @@ export default function QuickAddWindow() {
         e.preventDefault()
         setFlash('')
         setKind(k => KINDS[(KINDS.findIndex(([v]) => v === k) + 1) % KINDS.length][0])
+      }
+      const tab = (e.metaKey || e.ctrlKey) && KINDS[Number(e.key) - 1]
+      if (tab) {
+        e.preventDefault()
+        setFlash('')
+        setKind(tab[0])
       }
     }
     window.addEventListener('keydown', onKey)
@@ -133,16 +147,18 @@ export default function QuickAddWindow() {
             {format(new Date(), 'MMM d')}
           </span>
           <div className="flex rounded-lg border border-border overflow-hidden text-label">
-            {KINDS.map(([k, label, Icon]) => (
+            {KINDS.map(([k, label, Icon], i) => (
               <button
                 key={k}
                 type="button"
+                aria-label={label}
+                title={`${label} (${mod}${i + 1} · ${mod}K cycles)`}
                 onClick={() => { setKind(k); setFlash(''); inputRef.current?.focus() }}
                 className={`flex items-center gap-1 px-2 py-1 transition-colors ${
                   kind === k ? 'bg-accent text-white' : 'text-text-muted hover:bg-surface2'
                 }`}
               >
-                <Icon size={12} /> {label}
+                <Icon size={12} /> {kind === k && label}
               </button>
             ))}
           </div>
@@ -153,8 +169,10 @@ export default function QuickAddWindow() {
             <X size={14} />
           </button>
         </div>
-        {kind === 'today' ? (
-          <TodayList todos={today} onStatus={setStatus} flash={flash} />
+        {kind === 'links' ? (
+          <LinkList key={shownAt} inputRef={inputRef} links={links} flash={flash} />
+        ) : kind === 'today' ? (
+          <TodayList inputRef={inputRef} todos={today} onStatus={setStatus} flash={flash} />
         ) : (
           <>
           <textarea
@@ -181,7 +199,7 @@ export default function QuickAddWindow() {
               </button>
             ))}
             <span className="flex-1 text-right text-text-faint truncate">
-              {flash || dueHint || 'Enter to add · Shift+Enter new line · Esc close'}
+              {flash || dueHint || `Enter add · ⇧Enter line · ${mod}1-4 tabs · Esc`}
             </span>
           </div>
           </>
@@ -191,10 +209,77 @@ export default function QuickAddWindow() {
   )
 }
 
+const SHOWN_LINKS = 50
+
+// Links from all notes, most opened first. ↑↓ pick, Enter opens in the browser.
+function LinkList({ inputRef, links, flash }) {
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const activeRef = useRef(null)
+  const found = filterLinks(links || [], query)
+  const shown = found.slice(0, SHOWN_LINKS)
+
+  useEffect(() => { activeRef.current?.scrollIntoView({ block: 'nearest' }) }, [active])
+
+  const openLink = (link) => {
+    window.api.shell.openExternal(link.url)
+    api.close()
+  }
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i => Math.min(i + 1, shown.length - 1)) }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => Math.max(i - 1, 0)) }
+    if (e.key === 'Enter' && shown[active]) { e.preventDefault(); openLink(shown[active]) }
+    if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery('') }
+  }
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col gap-1">
+      <input
+        ref={inputRef}
+        autoFocus
+        value={query}
+        onChange={e => { setQuery(e.target.value); setActive(0) }}
+        onKeyDown={onKeyDown}
+        placeholder={links ? `Search ${links.length} link${links.length === 1 ? '' : 's'}…` : 'Loading…'}
+        aria-label="Search links"
+        spellCheck={false}
+        className="flex-none w-full px-2 py-1 rounded-md bg-surface2 border border-border text-body-sm text-text
+                   placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-accent"
+      />
+      <div role="listbox" className="flex-1 min-h-0 overflow-y-auto rounded-lg bg-surface2 border border-border">
+        {links && !shown.length && (
+          <p className="text-label text-text-faint p-3">{links.length ? 'No link matches.' : 'No links in your notes yet.'}</p>
+        )}
+        {shown.map((l, i) => (
+          <button
+            key={l.url}
+            ref={i === active ? activeRef : null}
+            type="button"
+            role="option"
+            aria-selected={i === active}
+            title={`${l.url}\n${l.noteName}`}
+            onMouseMove={() => setActive(i)}
+            onClick={() => openLink(l)}
+            className={`w-full flex items-baseline gap-2 px-2 py-1 text-left ${i === active ? 'bg-accent/20' : ''}`}
+          >
+            <span className="flex-none max-w-[60%] truncate text-body-sm text-text">{l.title || l.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+            <span className="flex-1 truncate text-[10px] text-text-faint">{l.title ? l.url.replace(/^https?:\/\/(www\.)?/, '') : l.noteName}</span>
+          </button>
+        ))}
+        {found.length > shown.length && (
+          <p className="text-[10px] text-text-faint px-2 py-1">{found.length - shown.length} more — type to narrow down</p>
+        )}
+      </div>
+      {flash && <p className="text-label text-text-faint truncate">{flash}</p>}
+    </div>
+  )
+}
+
 const STATUS_CYCLE = Object.keys(TODO_STATUS)
 
 // Today's calendar-note todos: the checkbox toggles done, the status badge cycles through all statuses.
-function TodayList({ todos, onStatus, flash }) {
+function TodayList({ inputRef, todos, onStatus, flash }) {
   const [query, setQuery] = useState('')
   if (!todos) return <p className="flex-1 text-label text-text-faint p-2">Loading…</p>
   const q = query.trim().toLocaleLowerCase()
@@ -204,6 +289,7 @@ function TodayList({ todos, onStatus, flash }) {
       <div className="relative flex-none">
         <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-faint pointer-events-none" />
         <input
+          ref={inputRef}
           autoFocus
           value={query}
           onChange={e => setQuery(e.target.value)}

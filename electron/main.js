@@ -36,6 +36,14 @@ function logError(source, err) {
 process.on('uncaughtException', (e) => logError('main', e))
 process.on('unhandledRejection', (e) => logError('main', e))
 ipcMain.handle('log:error', (_e, msg) => logError('renderer', msg))
+ipcMain.handle('log:read', () => {
+  try {
+    return fs.readFileSync(path.join(app.getPath('userData'), 'errors.txt'), 'utf-8').slice(-100_000)
+  } catch {
+    return ''
+  }
+})
+ipcMain.handle('log:clear', () => fs.rmSync(path.join(app.getPath('userData'), 'errors.txt'), { force: true }))
 ipcMain.handle('log:reveal', () => {
   const file = path.join(app.getPath('userData'), 'errors.txt')
   if (fs.existsSync(file)) shell.showItemInFolder(file)
@@ -219,10 +227,14 @@ function createWindow() {
   hardenWebContents(mainWindow.webContents)
   // A reload or crashed renderer drops requests already sent to it: send them again once it is ready.
   const requeueQuick = () => {
+    if (quickRendererReady) logError('quick', 'Main renderer not ready (reload or crash)')
     quickRendererReady = false
     for (const p of quickPending.values()) p.sent = false
   }
-  mainWindow.webContents.on('did-start-loading', requeueQuick)
+  // Not did-start-loading: it also fires on in-app (hash) navigation, which never calls ready() again.
+  mainWindow.webContents.on('did-start-navigation', (_e, _url, isInPlace, isMainFrame) => {
+    if (isMainFrame && !isInPlace) requeueQuick()
+  })
   mainWindow.webContents.on('render-process-gone', (_e, details) => {
     logError('main', `Main renderer gone (${details.reason}); reloading`)
     requeueQuick()
@@ -247,17 +259,26 @@ function createWindow() {
   if (isDev) mainWindow.webContents.openDevTools()
 }
 
+// Opens are counted so the most used note links come first.
+function openExternal(url) {
+  if (!isSafeExternalUrl(url)) return
+  const opens = store.get('linkOpens') || {}
+  opens[url] = { n: (opens[url]?.n || 0) + 1, last: Date.now() }
+  store.set('linkOpens', opens)
+  shell.openExternal(url)
+}
+
 // Windows must never show remote pages: they would get window.api (fs access) via preload.
 function hardenWebContents(wc) {
   wc.setWindowOpenHandler(({ url }) => {
-    if (isSafeExternalUrl(url)) shell.openExternal(url)
+    openExternal(url)
     return { action: 'deny' }
   })
   wc.on('will-navigate', (e, url) => {
     const appUrl = isDev ? 'http://localhost:5173' : require('url').pathToFileURL(path.join(__dirname, '../dist/index.html')).href
     if (!url.startsWith(appUrl)) {
       e.preventDefault()
-      if (isSafeExternalUrl(url)) shell.openExternal(url)
+      openExternal(url)
     }
   })
 }
@@ -420,12 +441,18 @@ function applyQuickConfig(cfg = {}) {
 function requestMain(type, payload) {
   return new Promise(resolve => {
     const id = crypto.randomUUID()
+    const started = Date.now()
+    logError('quick', `${type}: received (mainWindow ${mainWindow ? 'exists' : 'missing'}, ready ${quickRendererReady})`)
     const timer = setTimeout(() => {
       quickPending.delete(id)
       logError('quick', `${type}: OTDO did not respond (mainWindow ${mainWindow ? 'exists' : 'missing'}, ready ${quickRendererReady})`)
       resolve({ ok: false, error: 'OTDO did not respond' })
     }, 20000)
-    quickPending.set(id, { msg: { id, type, payload }, sent: false, resolve: r => { clearTimeout(timer); resolve(r) } })
+    quickPending.set(id, { msg: { id, type, payload }, sent: false, resolve: r => {
+      clearTimeout(timer)
+      logError('quick', `${type}: ${r?.ok ? 'ok' : 'failed'} in ${Date.now() - started} ms`)
+      resolve(r)
+    } })
     if (!mainWindow) createWindow()
     flushQuickRequests()
   })
@@ -486,6 +513,7 @@ ipcMain.handle('quick:submit', (_e, payload) => {
   return requestMain('add', { kind, text, priority })
 })
 ipcMain.handle('quick:today', () => requestMain('today'))
+ipcMain.handle('quick:links', () => requestMain('links'))
 ipcMain.handle('quick:setStatus', (_e, id, status) => {
   if (typeof id !== 'string' || !['pending', 'in-progress', 'done', 'cancelled'].includes(status)) {
     return { ok: false, error: 'Invalid status' }
@@ -525,6 +553,18 @@ app.on('will-quit', () => globalShortcut.unregisterAll())
 app.on('window-all-closed', () => {
   closeOAuthServer()
   if (process.platform !== 'darwin') app.quit()
+})
+
+// ─── IPC: Slack (main process: Slack's Web API rejects browser CORS requests) ──
+ipcMain.handle('slack:listTodos', async (_e, token, cursor) => {
+  const body = new URLSearchParams({ status: 'pending', sort_by: 'date_created', sort_direction: 'desc', limit: '50' })
+  if (cursor) body.set('cursor', cursor)
+  try {
+    const res = await fetch('https://slack.com/api/todos.list', { method: 'POST', headers: { Authorization: `Bearer ${String(token).trim()}` }, body })
+    return await res.json()
+  } catch (err) {
+    return { ok: false, error: err.message }
+  }
 })
 
 // ─── IPC: electron-store ───────────────────────────────────────────────────
@@ -900,6 +940,4 @@ ipcMain.handle('dock:setBadge', (_e, count) => {
 })
 
 // ─── IPC: Shell ────────────────────────────────────────────────────────────
-ipcMain.handle('shell:openExternal', (_e, url) => {
-  if (isSafeExternalUrl(url)) shell.openExternal(url)
-})
+ipcMain.handle('shell:openExternal', (_e, url) => openExternal(url))

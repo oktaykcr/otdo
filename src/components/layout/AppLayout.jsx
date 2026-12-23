@@ -3,6 +3,7 @@ import Sidebar from './Sidebar'
 import CommandPalette from './CommandPalette'
 import XpToastStack from '../common/XpToastStack'
 import UndoToast from '../common/UndoToast'
+import DebugLog from '../common/DebugLog'
 import useSettingsStore from '../../store/settingsStore'
 
 export default function AppLayout() {
@@ -23,6 +24,7 @@ export default function AppLayout() {
       <CommandPalette />
       <XpToastStack />
       <UndoToast />
+      <DebugLog />
     </div>
   )
 }

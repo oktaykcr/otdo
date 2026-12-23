@@ -20,10 +20,12 @@ OTDO; notlarınızı markdown veya canvas diyagramı olarak saklayan, görevleri
 12. [Dışa aktarma](#dışa-aktarma)
 13. [Google Drive](#google-drive)
 14. [Telegram Bot](#telegram-bot)
-15. [Ayarlar](#ayarlar)
-16. [Help](#help)
-17. [Klavye kısayolları](#klavye-kısayolları)
-18. [Sık sorulan sorular](#sık-sorulan-sorular)
+15. [Slack](#slack)
+16. [Küçük panel (Quick add)](#küçük-panel-quick-add)
+17. [Ayarlar](#ayarlar)
+18. [Help](#help)
+19. [Klavye kısayolları](#klavye-kısayolları)
+20. [Sık sorulan sorular](#sık-sorulan-sorular)
 
 ---
 
@@ -642,6 +644,52 @@ Uygulama açıkken bot ~5 saniyede bir dinler. Listelenen görevler, notlarını
 
 ---
 
+## Slack
+
+Slack'te **Later'a kaydettiğiniz** (Save for later) mesajlar ve Slack to-do'larınız, bugünün takvim notuna todo olarak eklenir. Tek yönlüdür: OTDO Slack'te hiçbir şeyi değiştirmez.
+
+### Kurulum
+
+1. [api.slack.com/apps](https://api.slack.com/apps) → **Create New App** → **From a manifest**; workspace'i seçip Settings → Slack → **Setup guide** içindeki manifest'i yapıştırın (tek izin: `todos:read`).
+2. **Install to Workspace** (bazı workspace'lerde yönetici onayı gerekir).
+3. **OAuth & Permissions** → **User OAuth Token** (`xoxp-…`) değerini kopyalayın.
+4. OTDO Settings → **Slack** → token'ı yapıştırın → **Connect Slack**.
+
+### Nasıl çalışır
+
+- Uygulama açıkken dakikada bir kontrol edilir. Kapalıyken kaydedilenler sonraki açılışta o günün notuna eklenir.
+- Yalnızca bağlandıktan **sonra** kaydedilenler alınır. Bağlantıyı kesip yeniden bağlanırsanız aradaki kayıtlar alınmaz.
+- Her kayıt bir kez eklenir; todo'yu silseniz de geri gelmez.
+- Slack'teki son tarih todo'nun due date'i olur, mesaj bağlantısı todo açıklamasına yazılır.
+- Kontrol edilmeden önce Slack'te tamamlanan kayıtlar alınmaz. Tamamlama durumu iki taraf arasında eşitlenmez.
+- *Slack to-dos are not available in this workspace* hatası: Slack bu özelliği workspace'inizde sunmuyor.
+
+---
+
+## Küçük panel (Quick add)
+
+Yüzen OTDO ikonuna tıklayın veya `⌘⌥T` / `Ctrl+Alt+T` kullanın (Settings → Quick add).
+
+| Sekme | Kısayol | Ne yapar |
+|---|---|---|
+| Todo | `⌘1` | Bugünün notuna todo ekler |
+| Note | `⌘2` | Bugünün notuna satır ekler |
+| Today | `⌘3` | Bugünün todo'larını arar, durumlarını değiştirir |
+| Links | `⌘4` | Notlardaki linkleri arar ve açar |
+
+`⌘K` sekmeler arasında sırayla geçer (Windows'ta `⌘` yerine `Ctrl`).
+
+### Linkler (bookmark)
+
+Notlara yazdığınız her link (`[başlık](adres)` ya da düz `https://…`) otomatik listelenir; ayrıca kaydetmeniz gerekmez.
+
+- **Küçük panel:** **Links** sekmesinde yazarak arayın, `↑↓` ile seçin, `Enter` ile açın.
+- **Komut paleti (`⌘⇧P`):** en az 2 harf yazın; `Enter` linki açar, `⌘Enter` linkin geçtiği nota gider.
+
+En çok açtığınız linkler üstte görünür. Canvas notlarındaki linkler listeye girmez.
+
+---
+
 ## Ayarlar
 
 ### Appearance
@@ -676,6 +724,10 @@ Uygulama açıkken bot ~5 saniyede bir dinler. Listelenen görevler, notlarını
 ### Telegram Bot
 - Bot token, Chat ID
 - Test mesajı
+
+### Slack
+- User OAuth Token
+- Connect / Disconnect
 
 ---
 
@@ -745,6 +797,10 @@ Uygulama içi hızlı başvuru; bu kılavuz daha ayrıntılıdır.
 ---
 
 ## Sık sorulan sorular
+
+### Bir şey çalışmıyor, hata kaydına nasıl bakarım?
+
+Sağ alttaki böcek ikonuna tıklayın. Hatalar ve küçük panelden gelen isteklerin sonucu görünür (yazdığınız metin kaydedilmez). **Copy** ile kopyalayabilir, **Clear** ile temizleyebilirsiniz.
 
 ### Notlarım nerede duruyor?
 

@@ -7,7 +7,7 @@ OTDO is a desktop todo & note-taking app built with **React + Electron + Tailwin
 - Todos, settings, notifications, quick reminders, gamification in Electron `userData` via `electron-store`
 - Dark theme only (light mode planned)
 - No auth/login/user profiles
-- Google Drive and Telegram integrations are generic (user provides own credentials)
+- Google Drive, Telegram and Slack integrations are generic (user provides own credentials)
 
 ## Dev Commands
 ```bash
@@ -47,7 +47,7 @@ npm test                  # Self-checks + Playwright UI tests (CI runs this on P
 | `/notifications` | NotificationsPage (active reminders + history) |
 | `/graph` | GraphPage (`@mention` note graph) |
 | `/help` | HelpPage (XP, shortcuts, remind examples) |
-| `/settings` | SettingsPage (appearance, editor, notifications, storage, Drive, Telegram) |
+| `/settings` | SettingsPage (appearance, editor, notifications, storage, Drive, Telegram, Slack) |
 
 ### State Management (Zustand)
 - `src/store/noteStore.js` — notes (`type`: markdown\|canvas), folders, tabs/split, drafts, note reminders, trash
@@ -74,6 +74,7 @@ window.api.reminder.previewSound(sound)
 window.api.oauth.googleDriveConnect(creds)
 window.api.oauth.googleDriveCancel()
 window.api.dock.setBadge(count)
+window.api.slack.listTodos(token, cursor)
 window.api.shell.openExternal(url)
 window.api.quickAdd.configure/ready/onRequest        // main window
 window.api.quickAdd.onMode/open/close/openMain/menu/moveTo/dragEnd/submit/today/setStatus  // quick window
@@ -84,6 +85,7 @@ window.api.platform / isElectron
 - `src/services/exporter.js` — HTML/PDF/PNG/JPG/MD export (html2canvas + jsPDF)
 - `src/services/googleDrive.js` — Generic OAuth2 + Drive API
 - `src/services/telegram.js` — Bot API send + polling + command handler
+- `src/services/slack.js` — Slack to-dos ("Later") → today's note, 1 min polling
 
 ### Important libs
 - `src/lib/noteTrash.js` — soft delete paths, retention, purge helpers
@@ -132,7 +134,7 @@ src/components/help/             HelpPage
 src/components/settings/         SettingsPage + setup guides
 src/components/common/           Modal, ColorTag, XpToastStack, …
 src/store/                       note/todo/settings/notification/quickReminder/gamification
-src/services/                    exporter, googleDrive, telegram
+src/services/                    exporter, googleDrive, telegram, slack
 src/lib/                         blocks, trash, canvas, reminders, gamification, …
 tailwind.config.js               Custom design tokens
 ```
@@ -159,6 +161,7 @@ Free-form `#tags` on notes are separate from these color labels.
 - Quick-add dates: `src/lib/todoNaturalDate.js` (`parseTodoText`; self-check `node scripts/check-natural-dates.mjs`)
 - Backlinks: `NoteBacklinks` under each note (`findBacklinks` in `lib/noteMentions.js`)
 - Version history: `lib/noteHistory.js` `snapshotNoteVersion` runs before `saveNoteLocal` / `writeNoteContent` write a file → `notesPath/.otdo-history/<noteId>/<ms>.md` (≤1 per 10 min, 50 kept, deleted with the note); `NoteHistoryModal` restores; self-check `node scripts/check-note-history.mjs`
+- Debug log: bottom-right bug button (`common/DebugLog`) shows `userData/errors.txt` (errors + quick-add requests, never the typed text)
 - UI chrome: no separate mac titlebar band; headers use `.drag-region` (traffic lights at y=19 in `main.js`). Sidebar nav = icon strip `nav[aria-label="App sections"]`. Editor toolbar overflow = `common/MenuButton`; todo badges = `common/BadgeMenu`
 - Undo toast: `store/undoToastStore` + `common/UndoToast`; todo header delete / move pass `{ message, before }` to `onDelete` → `BlockEditor.deleteBlock` reinserts the block
 - First run: `editor/WelcomeCard` (`needsWelcome`) in an empty tab; new markdown notes start empty (`defaultNoteContent`)
@@ -166,6 +169,7 @@ Free-form `#tags` on notes are separate from these color labels.
 - Callout block: `type: 'callout'`, `variant` info|tip|warning|danger, markdown `> [!variant] text` (one line)
 - Slash menu recents: localStorage `otdo-slash-recent` (3)
 - Recent notes: `lib/recentNotes.js` (pushed in `openNote`) sort the command palette
+- Links: `lib/noteLinks.js` (`extractLinks` / `collectLinks` / `filterLinks`, self-check `node scripts/check-note-links.mjs`) derives them from note text (nothing stored per link); open counts live in store `linkOpens`, written by main's `openExternal`; quick panel Links tab = `quick:links`; palette ↵ opens, ⌘↵ goes to the note
 - Upcoming: `/todos/upcoming` (`TODO_FILTERS.upcoming`, `groupByDay`), sidebar link
 - Find & replace: floating `EditorSearchBar` (⌘F, ⌘⌥F); options in `store/editorSearchStore.js`, matching in `lib/editorSearch.js` (`compileSearch` / `findRanges`, self-check `node scripts/check-editor-search.mjs`); replace fires `otdo:replace`, handled by the active `EditorPane` through undo history; palette full-text hits fire `otdo:find`
 - Quick add (bubble / global shortcut): quick window → `quick:submit|today|setStatus` → main `requestMain` (held until the main renderer is ready) → `quick:request` → `src/lib/quickAdd.js` `handleQuickRequest` (serialized) → `quick:response` back to the quick window
@@ -199,6 +203,11 @@ Generic Bot API — user Bot Token (@BotFather) + Chat ID.
 Used for reminder delivery + commands (not note/Drive sync).
 Commands: `/list`, `/today`, `/search <q>`, `/help`.
 Polling ~5s while app is open and bot is connected.
+
+## Slack Integration
+User's own Slack app, User OAuth Token (`xoxp-`, scope `todos:read`). `todos.list` (not `stars.list`, which no longer sees new saves), called from main (`slack:listTodos`, CORS).
+One-way: pending to-dos created after connect (`slackSince`) → `quickAdd.addSlackTodo` (same queue as quick add); imported ids in store key `slackImported`.
+UI tests stub `fetch` for slack.com in `launch.cjs` (`global.__otdoSlack`).
 
 ## Docs
 - `README.md` — English project/developer overview

@@ -15,6 +15,7 @@ import useNotificationStore from './store/notificationStore'
 import useQuickReminderStore from './store/quickReminderStore'
 import useGamificationStore from './store/gamificationStore'
 import { startPolling, stopPolling, handleCommand } from './services/telegram'
+import { startSlackSync } from './services/slack'
 import FontScaleEffect from './components/common/FontScaleEffect'
 import AppLogo from './components/common/AppLogo'
 import { isQuickReminderId } from './lib/quickReminders'
@@ -40,6 +41,9 @@ export default function App() {
   const telegramConnected = useSettingsStore(s => s.telegramConnected)
   const telegramBotToken  = useSettingsStore(s => s.telegramBotToken)
   const telegramChatId    = useSettingsStore(s => s.telegramChatId)
+  const slackConnected    = useSettingsStore(s => s.slackConnected)
+  const slackToken        = useSettingsStore(s => s.slackToken)
+  const slackSince        = useSettingsStore(s => s.slackSince)
   const quickBubbleEnabled = useSettingsStore(s => s.quickBubbleEnabled)
   const quickAddShortcut   = useSettingsStore(s => s.quickAddShortcut)
   const [storesReady, setStoresReady] = useState(false)
@@ -121,6 +125,11 @@ export default function App() {
     }
     return () => stopPolling()
   }, [loaded, telegramConnected, telegramBotToken, telegramChatId])
+
+  useEffect(() => {
+    if (!storesReady || !window.api?.slack || !slackConnected || !slackToken) return
+    return startSlackSync(slackToken, slackSince)
+  }, [storesReady, slackConnected, slackToken, slackSince])
 
   if (!loaded) {
     return (
