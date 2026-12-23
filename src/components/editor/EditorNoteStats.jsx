@@ -13,7 +13,7 @@ export default function EditorNoteStats({ content, selectionLength = 0, createdA
 
   return (
     <div
-      className="flex-none border-t border-border bg-surface/40 px-6 flex items-center justify-between gap-4 text-label text-text-faint tabular-nums select-none"
+      className="flex-none border-t border-border bg-surface/40 pl-6 pr-12 flex items-center justify-between gap-4 text-label text-text-faint tabular-nums select-none"
       style={{ height: EDITOR_META_HEIGHT }}
     >
       <span className="truncate" title={dates}>

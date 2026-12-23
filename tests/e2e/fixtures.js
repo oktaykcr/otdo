@@ -113,6 +113,8 @@ const test = base.extend({
       notifications: () => app.evaluate(() => global.__otdoNotifications),
       /** Path the next save/open file dialogs return (null = cancel). */
       dialogAnswer: file => app.evaluate((_e, f) => { global.__otdoDialog = f }, file),
+      /** URLs the app asked the OS to open. */
+      opened: () => app.evaluate(() => global.__otdoOpened),
       /** Labels of the last native popup menu (null if none was shown). */
       menu: () => app.evaluate(() => global.__otdoMenu?.items.map(i => i.label) ?? null),
       /** Click an item of the last native popup menu by label. */

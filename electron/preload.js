@@ -56,10 +56,16 @@ contextBridge.exposeInMainWorld('api', {
   log: {
     error: (msg) => ipcRenderer.invoke('log:error', msg),
     reveal: () => ipcRenderer.invoke('log:reveal'),
+    read: () => ipcRenderer.invoke('log:read'),
+    clear: () => ipcRenderer.invoke('log:clear'),
   },
 
   shell: {
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  },
+
+  slack: {
+    listTodos: (token, cursor) => ipcRenderer.invoke('slack:listTodos', token, cursor),
   },
 
   // Dock badge (macOS)
@@ -107,6 +113,7 @@ contextBridge.exposeInMainWorld('api', {
     dragEnd: () => ipcRenderer.invoke('quick:dragEnd'),
     submit: (payload) => ipcRenderer.invoke('quick:submit', payload),
     today: () => ipcRenderer.invoke('quick:today'),
+    links: () => ipcRenderer.invoke('quick:links'),
     setStatus: (id, status) => ipcRenderer.invoke('quick:setStatus', id, status),
   },
 

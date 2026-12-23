@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   HardDrive, Cloud, Send, Moon, Sun, Folder, PenLine, ListTodo,
-  CheckCircle, XCircle, Loader, ExternalLink, Eye, EyeOff, ArrowLeft, Download, Bell, Volume2, Trash2, RefreshCw, Zap,
+  CheckCircle, XCircle, Loader, ExternalLink, Eye, EyeOff, ArrowLeft, Download, Bell, Volume2, Trash2, RefreshCw, Zap, MessageSquare
 } from 'lucide-react'
 import QuickAddSettings from './QuickAddSettings'
 import { TRASH_RETENTION_OPTIONS, DEFAULT_TRASH_RETENTION_DAYS } from '../../lib/noteTrash'
@@ -21,6 +21,7 @@ import {
 } from '../../lib/reminderSounds'
 import GoogleDriveSetupGuideModal, { GoogleDriveSetupGuideButton } from './GoogleDriveSetupGuide'
 import TelegramSetupGuideModal, { TelegramSetupGuideButton } from './TelegramSetupGuide'
+import SlackSetupGuideModal, { SLACK_ERRORS } from './SlackSetupGuide'
 import { SidebarOpenButton } from '../layout/SidebarToggle'
 import { isMac } from '../../lib/platform'
 
@@ -228,6 +229,9 @@ export default function SettingsPage() {
   const syncNotePaths = useNoteStore(s => s.syncNotePaths)
   const importDriveNotes = useNoteStore(s => s.importDriveNotes)
   const testTelegram = useSettingsStore(s => s.testTelegram)
+  const slackToken = useSettingsStore(s => s.slackToken)
+  const slackConnected = useSettingsStore(s => s.slackConnected)
+  const connectSlack = useSettingsStore(s => s.connectSlack)
 
   const [telegramStatus, setTelegramStatus] = useState(null)
   const [telegramTesting, setTelegramTesting] = useState(false)
@@ -236,6 +240,18 @@ export default function SettingsPage() {
   const [gdImportStatus, setGdImportStatus] = useState(null)
   const [showGdGuide, setShowGdGuide] = useState(false)
   const [showTgGuide, setShowTgGuide] = useState(false)
+
+  const [slackError, setSlackError] = useState('')
+  const [slackConnecting, setSlackConnecting] = useState(false)
+  const [showSlackGuide, setShowSlackGuide] = useState(false)
+
+  const handleConnectSlack = async () => {
+    setSlackConnecting(true)
+    setSlackError('')
+    const result = await connectSlack()
+    if (!result.ok) setSlackError(SLACK_ERRORS[result.error] || result.error)
+    setSlackConnecting(false)
+  }
 
   const handleTestTelegram = async () => {
     setTelegramTesting(true)
@@ -630,7 +646,7 @@ export default function SettingsPage() {
                 </div>
                 <p className="text-body-sm text-text-faint mt-1.5">
                   Saves todos (status, dates, reminders), notes metadata, settings and XP/level stats to one file.
-                  The file includes your Drive and Telegram credentials, so keep it private.
+                  The file includes your Drive, Telegram and Slack credentials, so keep it private.
                   <strong className="text-text-muted"> Note files are not included:</strong> copy your notes folder separately,
                   set it as the Notes Folder Path, then restore the backup.
                 </p>
@@ -886,6 +902,38 @@ export default function SettingsPage() {
               </div>
             )}
           </Section>
+
+          {isElectron && (
+            <Section icon={MessageSquare} title="Slack">
+              <div className="flex items-center gap-2 mb-2">
+                <StatusBadge connected={slackConnected} />
+                <button type="button" onClick={() => setShowSlackGuide(true)} className="text-label text-accent hover:underline">
+                  Setup guide
+                </button>
+              </div>
+              <p className="text-body-sm text-text-muted mb-4">
+                Messages you save for Later (to-dos) in Slack are added to today&apos;s note as todos.
+                Checked every minute while OTDO is open. Only items saved after connecting are added.
+              </p>
+              <SecretInput
+                label="User OAuth Token"
+                value={slackToken}
+                onChange={v => { setSlackError(''); update({ slackToken: v, slackConnected: false }) }}
+                onBlur={() => flush()}
+                placeholder="xoxp-..."
+              />
+              <div className="flex items-center gap-3">
+                {slackConnected ? (
+                  <button onClick={() => update({ slackConnected: false }, true)} className="btn-secondary">Disconnect</button>
+                ) : (
+                  <button onClick={handleConnectSlack} disabled={slackConnecting || !slackToken} className="btn-secondary">
+                    {slackConnecting ? 'Connecting...' : 'Connect Slack'}
+                  </button>
+                )}
+                {slackError && <span role="alert" className="text-body-sm text-tag-important">{slackError}</span>}
+              </div>
+            </Section>
+          )}
         </div>
 
         {/* Footer */}
@@ -898,6 +946,7 @@ export default function SettingsPage() {
         open={showGdGuide}
         onClose={() => setShowGdGuide(false)}
       />
+      <SlackSetupGuideModal open={showSlackGuide} onClose={() => setShowSlackGuide(false)} />
       <TelegramSetupGuideModal
         open={showTgGuide}
         onClose={() => setShowTgGuide(false)}

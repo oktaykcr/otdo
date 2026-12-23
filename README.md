@@ -1,6 +1,6 @@
 # OTDO
 
-OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tailwind CSS**. It combines a Notion-style block editor, **canvas diagram notes**, tabbed/split views, local + Google Drive storage, embedded tasks, layered reminders, Dashboard/XP, Telegram, and Google Drive integrations.
+OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tailwind CSS**. It combines a Notion-style block editor, **canvas diagram notes**, tabbed/split views, local + Google Drive storage, embedded tasks, layered reminders, Dashboard/XP, Telegram, Slack, and Google Drive integrations.
 
 > **User guide:** For day-to-day usage, shortcuts, and integration setup, see [`USER_GUIDE.md`](./USER_GUIDE.md) (Turkish).
 
@@ -87,7 +87,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 - **Upcoming** — Sidebar → *Upcoming* lists overdue todos and those due in the next 7 days, grouped by day (Overdue / Today / Tomorrow / weekday); like the dashboard lists, each row has a checkbox and priority / status menus, and `↑↓` / `Space` / `Enter` move, complete and open the note
 - **Reminders** — Once / Hourly / Daily / Weekly / Monthly
 - **Move to note** — The ⇄ icon in the todo header moves the todo (same status, dates, reminder) into another note
-- **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note (todos understand dates like `tomorrow 15:00`, `friday`, `every monday 10am`, `yarın`, `her gün`), and a *Today* tab lists that note's todos with a search box so you can find, tick off or change their status; right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
+- **Quick add** — Optional always-on-top OTDO icon (all spaces, also over full-screen apps) and a global shortcut (default `⌘⌥T` / `Ctrl+Alt+T`, changeable in Settings → Quick add) open a small window that adds a todo or a note line to today's calendar note (todos understand dates like `tomorrow 15:00`, `friday`, `every monday 10am`, `yarın`, `her gün`), and a *Today* tab lists that note's todos with a search box so you can find, tick off or change their status (switch tabs with `⌘1`–`⌘4` or cycle with `⌘K`); a *Links* tab searches every link written in your notes (most opened first) and opens it with Enter — the same links show up in the command palette (`⌘⇧P`, `⌘↵` jumps to the note); right-click the icon for *Open OTDO*, *Hide floating icon* and *Quit OTDO*
 - **Desktop notification** + optional **Telegram** message
 - **macOS reminder sounds** — System default, silent, or built-in system sounds (Ping, Glass, …) with Preview
 
@@ -111,14 +111,16 @@ Active schedules and history live on the **Notifications** page. Scheduling uses
 ### Integrations
 - **Google Drive** — Your own OAuth credentials; auto-sync; **Import from Drive folder** (`.md` + `.canvas.json`)
 - **Telegram Bot** — Todo / note / quick reminder messages; `/list`, `/today`, `/search`, `/help`
+- **Slack** — Messages you save for Later (Slack to-dos) become todos in today's note, once. Your own app's User OAuth Token (`todos:read`, `todos.list`); checked every minute while OTDO is open; only items saved after connecting; one-way (nothing changes in Slack)
 
 ### Backup & restore
-- **Settings → Backup** exports the whole app state (notes metadata incl. icons / colors / tags / pins, todos, settings, gamification, Drive / Telegram credentials) to one JSON file
+- **Settings → Backup** exports the whole app state (notes metadata incl. icons / colors / tags / pins, todos, settings, gamification, Drive / Telegram / Slack credentials) to one JSON file
 - Restore keeps your current Notes Folder Path and rebases note file paths onto it
 - Note **files are not included** — copy your notes folder separately, set it as the Notes Folder Path, then restore
 
 ### Diagnostics
-- Uncaught errors (main + renderer) and `console.error` output are appended to `errors.txt` in the userData folder (rotated at 1 MB) for later troubleshooting
+- Uncaught errors (main + renderer) and `console.error` output are appended to `errors.txt` in the userData folder (rotated at 1 MB) for later troubleshooting; quick-add requests are logged there too (type and duration only, never the typed text)
+- The bug icon at the bottom right opens this log in the app (Refresh, Copy, Show file, Clear)
 
 ### UI
 - **Dark theme** only (light theme planned)
@@ -241,7 +243,7 @@ npm run build:mac
 | `/notifications` | `NotificationsPage` | Active reminders + history |
 | `/graph` | `GraphPage` | `@mention` note graph |
 | `/help` | `HelpPage` | XP, shortcuts, remind examples |
-| `/settings` | `SettingsPage` | Appearance, editor, notifications, tasks, quick add, storage, Drive, Telegram |
+| `/settings` | `SettingsPage` | Appearance, editor, notifications, tasks, quick add, storage, Drive, Telegram, Slack |
 | `#/quick` | `QuickAddWindow` | Separate always-on-top quick-add window (bubble / panel), not inside the app layout |
 
 ## Architecture
@@ -253,7 +255,7 @@ Renderer (React + Zustand)  ←→  Preload (contextBridge)  ←→  Main (Elect
 
 | Layer | Responsibility |
 |-------|----------------|
-| **Main** | File I/O (text + base64), `electron-store`, notifications, reminder timers, Google OAuth callback, dock badge |
+| **Main** | File I/O (text + base64), `electron-store`, notifications, reminder timers, Google OAuth callback, Slack requests (CORS), dock badge |
 | **Preload** | `window.api` — safe IPC bridge |
 | **Renderer** | UI, state, Drive/Telegram/export services |
 
@@ -263,7 +265,7 @@ Renderer (React + Zustand)  ←→  Preload (contextBridge)  ←→  Main (Elect
 2. `todoStore.init()` — Todos + reminders
 3. `noteStore.init()` — Note/folder meta, drafts, note reminders, trash purge
 4. `notificationStore.init()` / `quickReminderStore.init()` / `gamificationStore.init()`
-5. Telegram polling (~5s) when configured
+5. Telegram polling (~5s) and Slack to-do sync (1 min) when configured
 
 ## Data storage
 
@@ -349,12 +351,12 @@ otdo/
 │   │   ├── quick/           # QuickAddWindow (floating icon + quick-add panel)
 │   │   └── common/          # Modal, ColorTag, XpToastStack, …
 │   ├── store/
-│   ├── services/            # exporter, googleDrive, telegram
+│   ├── services/            # exporter, googleDrive, telegram, slack
 │   └── lib/                 # blocks, noteCanvas, noteTrash, gamification,
 │                            # remindCommandParser, noteGraph, reminderSounds,
 │                            # notesFolderScan, appBackup, todoNaturalDate,
 │                            # editorSearch, noteImages, quickAdd, noteHistory,
-│                            # blockOps, recentNotes, …
+│                            # blockOps, recentNotes, noteLinks, …
 ├── USER_GUIDE.md
 ├── CLAUDE.md                # Agent / developer notes
 └── package.json

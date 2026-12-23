@@ -40,6 +40,9 @@ export const DEFAULTS = {
   telegramBotToken: '',
   telegramChatId: '',
   telegramConnected: false,
+  slackToken: '',
+  slackConnected: false,
+  slackSince: 0, // unix seconds; only to-dos saved after connecting are imported
   reminderSound: 'Ping',
   trashRetentionDays: 14,
   quickBubbleEnabled: false,
@@ -124,6 +127,13 @@ const useSettingsStore = create((set, get) => ({
       await get().update({ notesPath: path }, true)
     }
     return path || null
+  },
+
+  connectSlack: async () => {
+    const data = await window.api.slack.listTodos(get().slackToken)
+    if (!data.ok) return { ok: false, error: data.error }
+    await get().update({ slackConnected: true, slackSince: Math.floor(Date.now() / 1000) }, true)
+    return { ok: true }
   },
 
   testTelegram: async () => {

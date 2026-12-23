@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { getRecentNoteIds } from '../../lib/recentNotes'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Search, Cloud, HardDrive, Plus, Pin, Bell, AlertCircle, FileText } from 'lucide-react'
+import { Search, Cloud, HardDrive, Plus, Pin, Bell, AlertCircle, FileText, Link } from 'lucide-react'
 import useNoteStore from '../../store/noteStore'
 import useQuickReminderStore from '../../store/quickReminderStore'
 import { getNoteIcon } from '../../lib/noteIcons'
@@ -11,6 +11,9 @@ import { isRemindQuery, parseRemindCommand } from '../../lib/remindCommandParser
 import NewNoteModal from '../notes/NewNoteModal'
 import { findContentMatches } from '../../lib/noteContentSearch'
 import { isCanvasNote } from '../../lib/noteCanvas'
+import { collectLinks, filterLinks } from '../../lib/noteLinks'
+import { readLinkOpens } from '../../lib/allNoteLinks'
+import { openExternalLink } from '../../lib/openExternalLink'
 
 const NEW_NOTE_ACTIONS = [
   {
@@ -47,11 +50,13 @@ export default function CommandPalette() {
   const openNote = useNoteStore(s => s.openNote)
   const addQuickReminder = useQuickReminderStore(s => s.addQuickReminder)
   const [contents, setContents] = useState(() => new Map())
+  const [linkOpens, setLinkOpens] = useState({})
 
   // Note bodies are read once per opening, so typing searches them without disk reads.
   useEffect(() => {
     if (!open) return
     let alive = true
+    readLinkOpens().then(o => alive && setLinkOpens(o))
     ;(async () => {
       const { notes: all, readNoteContent } = useNoteStore.getState()
       const map = new Map()
@@ -68,6 +73,11 @@ export default function CommandPalette() {
     if (!isRemindQuery(query)) return null
     return parseRemindCommand(query)
   }, [query])
+
+  const links = useMemo(
+    () => collectLinks(notes.filter(n => !n.deletedAt), contents, linkOpens),
+    [notes, contents, linkOpens]
+  )
 
   const items = useMemo(() => {
     if (remindParsed) {
@@ -110,8 +120,9 @@ export default function CommandPalette() {
       const recent = noteItems.filter(i => i.recent)
       return [...recent, ...actions, ...noteItems.filter(i => !i.recent), ...contentItems]
     }
-    return [...actions, ...noteItems, ...contentItems]
-  }, [notes, query, remindParsed, contents])
+    const linkItems = q.length < 2 ? [] : filterLinks(links, q).slice(0, 20).map(link => ({ kind: 'link', link }))
+    return [...actions, ...noteItems, ...linkItems, ...contentItems]
+  }, [notes, query, remindParsed, contents, links])
 
   const close = useCallback(() => setOpen(false), [])
 
@@ -121,8 +132,15 @@ export default function CommandPalette() {
     if (location.pathname !== '/') navigate('/')
   }, [openNote, location.pathname, navigate])
 
-  const selectItem = useCallback(async (item) => {
+  const selectItem = useCallback(async (item, toNote = false) => {
     if (!item) return
+    if (item.kind === 'link') {
+      close()
+      // ⌘Enter goes to the note that holds the link instead of the browser.
+      if (toNote) await openCreatedNote({ id: item.link.noteId })
+      else openExternalLink(item.link.url)
+      return
+    }
     if (item.kind === 'remind') {
       const { parsed } = item
       if (!parsed || parsed.incomplete || parsed.error || !parsed.title) return
@@ -159,7 +177,7 @@ export default function CommandPalette() {
       if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, 0)) }
       if (e.key === 'Enter') {
         e.preventDefault()
-        selectItem(items[activeIdx])
+        selectItem(items[activeIdx], e.metaKey || e.ctrlKey)
       }
     }
     document.addEventListener('keydown', onGlobalKey)
@@ -295,6 +313,34 @@ export default function CommandPalette() {
                     )
                   }
 
+                  if (item.kind === 'link') {
+                    const { link } = item
+                    return (
+                      <button
+                        key={`link-${link.url}`}
+                        type="button"
+                        data-cmd-idx={idx}
+                        onMouseEnter={() => setActiveIdx(idx)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => selectItem(item, e.metaKey || e.ctrlKey)}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+                          isActive ? 'bg-accent/15' : 'hover:bg-surface2'
+                        }`}
+                      >
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none ${
+                          isActive ? 'bg-accent text-white' : 'bg-surface2 text-text-muted'
+                        }`}>
+                          <Link size={15} strokeWidth={1.75} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-body-sm text-text leading-tight truncate">{link.title || link.url}</div>
+                          <div className="text-label text-text-faint truncate">{link.title ? link.url : link.noteName}</div>
+                        </div>
+                        <span className="text-label text-text-faint flex-none">link</span>
+                      </button>
+                    )
+                  }
+
                   if (item.kind === 'content') {
                     const { note, snippet } = item
                     return (
@@ -367,6 +413,7 @@ export default function CommandPalette() {
             <div className="px-4 py-2 border-t border-border flex items-center gap-3 text-label text-text-faint">
               <span>↑↓ navigate</span>
               <span>↵ select</span>
+              <span>{isMac ? '⌘' : 'Ctrl+'}↵ link's note</span>
               <span>Esc close</span>
             </div>
           </div>

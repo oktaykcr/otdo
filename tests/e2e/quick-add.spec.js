@@ -80,7 +80,9 @@ test('Note mode adds a plain line; ⌘K switches mode', async ({ win, otdo }) =>
   expect(otdo.todos()).toEqual([])
   await panel.keyboard.press('Meta+k') // Note → Today
   await expect(panel.getByLabel("Search today's todos")).toBeVisible()
-  await panel.keyboard.press('Meta+k') // Today → Todo
+  await panel.keyboard.press('Meta+k') // Today → Links
+  await expect(panel.getByLabel('Search links')).toBeVisible()
+  await panel.keyboard.press('Meta+k') // Links → Todo
   await expect(panel.getByPlaceholder(/^New todo/)).toBeVisible()
 })
 
@@ -146,4 +148,36 @@ test.describe('settings', () => {
     await win.keyboard.press('Backspace')
     await expect.poll(() => otdo.config().settings.quickAddShortcut).toBe('')
   })
+})
+
+test('still adds after navigating in the main window, and the debug log records it', async ({ win, otdo }) => {
+  await win.getByRole('button', { name: 'Dashboard', exact: true }).click()
+  await expect(win).toHaveURL(/dashboard/)
+  const panel = await openPanel(otdo)
+  expect((await panel.evaluate(() => window.api.quickAdd.submit({ kind: 'todo', text: 'Buy milk' }))).ok).toBe(true)
+  expect(otdo.todos().map(t => t.title)).toEqual(['Buy milk'])
+  await win.getByRole('button', { name: 'Debug log' }).click()
+  await expect(win.locator('pre')).toContainText(/add: ok in \d+ ms/)
+  await expect(win.locator('pre')).not.toContainText('Buy milk')
+  await win.getByRole('button', { name: 'Clear' }).click()
+  await expect(win.locator('pre')).toHaveText('Log is empty.')
+})
+
+test('switches tabs from the keyboard and keeps the cursor in the field', async ({ win, otdo }) => {
+  const panel = await openPanel(otdo)
+  const field = panel.locator('textarea')
+  const search = panel.getByLabel("Search today's todos")
+  await expect(field).toBeFocused()
+  await panel.keyboard.press('ControlOrMeta+3')
+  await expect(search).toBeFocused()
+  await panel.keyboard.press('ControlOrMeta+1')
+  await expect(field).toBeFocused()
+  await panel.keyboard.press('ControlOrMeta+2')
+  await expect(field).toHaveAttribute('placeholder', 'Note for today…')
+  await panel.keyboard.press('ControlOrMeta+k') // note -> today
+  await expect(search).toBeFocused()
+  await panel.keyboard.press('ControlOrMeta+k') // today -> links
+  await expect(panel.getByLabel('Search links')).toBeFocused()
+  await panel.keyboard.press('ControlOrMeta+k') // links -> todo
+  await expect(field).toBeFocused()
 })

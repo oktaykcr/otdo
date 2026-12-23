@@ -351,7 +351,7 @@ export default function NoteGraphCanvas({ onNodeClick, className = '' }) {
             </g>
           </svg>
 
-          <div className="absolute bottom-4 right-4 flex items-center gap-1 p-1 rounded-xl
+          <div className="absolute bottom-4 right-12 flex items-center gap-1 p-1 rounded-xl
                           bg-surface border border-border shadow-modal">
             <button
               type="button"
