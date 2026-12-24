@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SRC="${1:-build/icon.png}"
+SVG="build/icon.svg"
+SRC="build/icon.png"
 OUT="build/icon.icns"
 ICONSET="build/icon.iconset"
 
-if [[ ! -f "$SRC" ]]; then
-  echo "Icon source not found: $SRC"
-  echo "Place your PNG at build/icon.png (1024x1024 recommended)."
+if [[ ! -f "$SVG" ]]; then
+  echo "Icon source not found: $SVG"
   exit 1
 fi
+
+sips -s format png "$SVG" --out "$SRC" >/dev/null
+# Windows icons have no margin around the rounded square.
+sed 's/viewBox="0 0 1024 1024"/viewBox="100 100 824 824"/' "$SVG" > build/icon-win.svg
+sips -s format png build/icon-win.svg --out build/icon-win.png >/dev/null
+rm build/icon-win.svg
 
 rm -rf "$ICONSET"
 mkdir -p "$ICONSET"
@@ -25,5 +31,5 @@ rm -rf "$ICONSET"
 
 cp "$SRC" public/icon.png
 
-echo "Created $OUT"
+echo "Created $SRC, build/icon-win.png, $OUT"
 echo "Synced public/icon.png"

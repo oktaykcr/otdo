@@ -888,7 +888,7 @@ export default function CanvasEditor({ content, onChange }) {
             : tool === TOOLS.connect
               ? 'cell'
               : 'default',
-          backgroundImage: 'radial-gradient(circle, #334155 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(circle, rgb(var(--c-border)) 1px, transparent 1px)',
           backgroundSize: `${GRID * zoom}px ${GRID * zoom}px`,
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
@@ -928,7 +928,7 @@ export default function CanvasEditor({ content, onChange }) {
               const g = edgeGeometry(from, to, { arrow, arrowSize })
               const active = edge.id === selectedEdgeId
               const base = getEdgeColor(edge.color).stroke
-              const stroke = active ? '#6366F1' : base
+              const stroke = active ? 'rgb(var(--c-accent))' : base
               return (
                 <g key={edge.id}>
                   <path
@@ -1033,7 +1033,7 @@ export default function CanvasEditor({ content, onChange }) {
                     className="absolute inset-0 pointer-events-none"
                     style={{
                       borderRadius: usesClip ? 0 : shapeStyle.borderRadius,
-                      boxShadow: '0 0 0 2px #6366F1',
+                      boxShadow: '0 0 0 2px rgb(var(--c-accent))',
                       clipPath: shapeStyle.clipPath,
                     }}
                   />
@@ -1042,13 +1042,13 @@ export default function CanvasEditor({ content, onChange }) {
                   className="absolute inset-0 border shadow-sm overflow-hidden"
                   style={{
                     backgroundColor: color.bg,
-                    borderColor: selected ? '#6366F1' : color.border,
+                    borderColor: selected ? 'rgb(var(--c-accent))' : color.border,
                     borderWidth: usesClip ? 0 : 1,
                     color: color.text,
                     borderRadius: shapeStyle.borderRadius,
                     clipPath: shapeStyle.clipPath,
                     boxShadow: usesClip
-                      ? `inset 0 0 0 2px ${selected ? '#6366F1' : color.border}`
+                      ? `inset 0 0 0 2px ${selected ? 'rgb(var(--c-accent))' : color.border}`
                       : undefined,
                   }}
                 >

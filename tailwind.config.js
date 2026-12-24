@@ -8,19 +8,19 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        primary: '#0F172A',
-        surface: '#1E293B',
-        surface2: '#2D3748',
-        border: '#334155',
+        primary: 'rgb(var(--c-primary) / <alpha-value>)',
+        surface: 'rgb(var(--c-surface) / <alpha-value>)',
+        surface2: 'rgb(var(--c-surface2) / <alpha-value>)',
+        border: 'rgb(var(--c-border) / <alpha-value>)',
         accent: {
-          DEFAULT: '#6366F1',
-          hover: '#818CF8',
-          muted: 'rgba(99,102,241,0.15)',
+          DEFAULT: 'rgb(var(--c-accent) / <alpha-value>)',
+          hover: 'rgb(var(--c-accent-hover) / <alpha-value>)',
+          muted: 'rgb(var(--c-accent) / 0.15)',
         },
         text: {
-          DEFAULT: '#F1F5F9',
-          muted: '#94A3B8',
-          faint: '#64748B',
+          DEFAULT: 'rgb(var(--c-text) / <alpha-value>)',
+          muted: 'rgb(var(--c-text-muted) / <alpha-value>)',
+          faint: 'rgb(var(--c-text-faint) / <alpha-value>)',
         },
         tag: {
           important: '#EF4444',
@@ -30,7 +30,7 @@ module.exports = {
         },
         status: {
           pending: '#94A3B8',
-          progress: '#6366F1',
+          progress: 'rgb(var(--c-accent) / <alpha-value>)',
           done: '#10B981',
           cancelled: '#EF4444',
         },
@@ -96,9 +96,9 @@ module.exports = {
           to: { width: '0%' },
         },
         xpPulse: {
-          '0%': { boxShadow: 'inset 0 0 0 0 rgba(99,102,241,0)' },
-          '35%': { boxShadow: 'inset 0 0 0 1px rgba(99,102,241,0.55)' },
-          '100%': { boxShadow: 'inset 0 0 0 0 rgba(99,102,241,0)' },
+          '0%': { boxShadow: 'inset 0 0 0 0 rgb(var(--c-accent) / 0)' },
+          '35%': { boxShadow: 'inset 0 0 0 1px rgb(var(--c-accent) / 0.55)' },
+          '100%': { boxShadow: 'inset 0 0 0 0 rgb(var(--c-accent) / 0)' },
         },
       },
     },

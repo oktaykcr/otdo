@@ -1,5 +1,6 @@
 const fs = require('fs')
 const path = require('path')
+const { format, subDays } = require('date-fns')
 const { test, expect, note, todo, todoLine, day, openNote, lines, focusLine, save } = require('./fixtures')
 
 test.describe('create, trash, restore', () => {
@@ -141,5 +142,53 @@ test.describe('daily notes', () => {
     const todayFile = () => otdo.files().find(f => f.startsWith('calendar') && !f.includes('Yesterday'))
     await expect.poll(() => todayFile() && otdo.read(todayFile())).toContain(open1.id)
     expect(otdo.read(todayFile())).toContain(open2.id)
+  })
+})
+
+test.describe('daily notes in the sidebar', () => {
+  const ago = n => subDays(new Date(), n)
+  const daily = (d, extra) => note(format(d, 'MMM d, yyyy'), 'x\n', { folder: 'calendar', calendarDate: format(d, 'yyyy-MM-dd'), ...extra })
+  test.use({
+    // Oldest first, like the app creates them.
+    seed: async ({}, use) => use({ notes: [daily(ago(75)), daily(ago(40)), daily(ago(3)), daily(ago(1)), daily(ago(0)), note('Plan', 'x\n')] }),
+  })
+  const month = n => format(ago(n), 'MMMM yyyy')
+
+  test('recent days newest first, older ones in collapsed months', async ({ win }) => {
+    const aside = win.locator('aside')
+    const threeAgo = format(ago(3), ago(3).getFullYear() === new Date().getFullYear() ? 'EEE, MMM d' : 'MMM d, yyyy')
+    await expect(aside.getByText('Plan', { exact: true })).toBeVisible()
+    const text = await aside.innerText()
+    const order = ['Daily notes', 'Yesterday', threeAgo, month(40), month(75), 'Plan'].map(t => text.indexOf(t))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(text.indexOf('Today')).toBeLessThan(text.indexOf('Yesterday'))
+
+    const old = aside.getByTitle(format(ago(40), 'MMM d, yyyy')).or(aside.getByText(format(ago(40), 'MMM d, yyyy')))
+    await expect(old).toHaveCount(0)
+    const header = aside.getByRole('button', { name: month(40) })
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
+    await header.click()
+    await expect(old.first()).toBeVisible()
+  })
+
+  test('opening an old day reveals its month', async ({ win }) => {
+    await win.keyboard.press('Meta+Shift+p')
+    await win.keyboard.type(format(ago(75), 'MMM d, yyyy'))
+    await win.waitForTimeout(300)
+    await win.keyboard.press('Enter')
+    await expect(win.locator('aside').getByRole('button', { name: month(75) })).toHaveAttribute('aria-expanded', 'true')
+    await expect(win.locator('aside [aria-current]')).toBeInViewport()
+    await expect(win.locator('aside').getByRole('button', { name: month(40) })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('collapsed section stays collapsed after a reload', async ({ win, otdo }) => {
+    const aside = win.locator('aside')
+    await aside.getByText('Daily notes').click()
+    await expect(aside.getByText('Yesterday')).toHaveCount(0)
+    await expect.poll(() => otdo.config().settings.sidebarDailyOpen).toBe(false)
+    await win.reload()
+    await expect(aside.getByText('Plan', { exact: true })).toBeVisible()
+    await expect(aside.getByText('Yesterday')).toHaveCount(0)
   })
 })

@@ -40,7 +40,7 @@ export const TODO_STATUS = {
     badgeActive: 'text-white bg-accent border border-accent font-semibold shadow-sm',
     title: 'text-text font-medium',
     container: 'bg-accent/[0.07] hover:bg-accent/10 ring-1 ring-inset ring-accent/25',
-    accent: '#6366F1',
+    accent: 'rgb(var(--c-accent))',
   },
   done: {
     label: 'Done',

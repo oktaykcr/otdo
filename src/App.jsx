@@ -17,6 +17,7 @@ import useGamificationStore from './store/gamificationStore'
 import { startPolling, stopPolling, handleCommand } from './services/telegram'
 import { startSlackSync } from './services/slack'
 import FontScaleEffect from './components/common/FontScaleEffect'
+import ThemeEffect from './components/common/ThemeEffect'
 import AppLogo from './components/common/AppLogo'
 import { isQuickReminderId } from './lib/quickReminders'
 import { handleQuickRequest } from './lib/quickAdd'
@@ -146,6 +147,7 @@ export default function App() {
   return (
     <HashRouter>
       <FontScaleEffect />
+      <ThemeEffect />
       <Routes>
         <Route path="/" element={<AppLayout />}>
           <Route index element={<EditorPage />} />
