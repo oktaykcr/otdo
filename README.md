@@ -1,4 +1,6 @@
-# OTDO
+<p align="center"><img src="build/icon.png" width="128" alt="OTDO icon"></p>
+
+<h1 align="center">OTDO</h1>
 
 OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tailwind CSS**. It combines a Notion-style block editor, **canvas diagram notes**, tabbed/split views, local + Google Drive storage, embedded tasks, layered reminders, Dashboard/XP, Telegram, Slack, and Google Drive integrations.
 
@@ -16,16 +18,22 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
     <td width="50%"><img src="docs/screenshots/split.png" alt="Split view with tabs"><br><sub><b>Tabs &amp; split view</b> — several notes side by side, pinned tabs, context menu</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/palette.png" alt="Command palette"><br><sub><b>Command palette</b> — open notes, search note text, create notes, set a quick reminder (<code>⌘⇧P</code>)</sub></td>
+    <td width="50%"><img src="docs/screenshots/palette.png" alt="Command palette"><br><sub><b>Command palette</b> — open notes, search note text, create notes, set a quick reminder (<code>⌘⇧P</code>); links saved in your notes open right from here</sub></td>
     <td width="50%"><img src="docs/screenshots/dashboard.png" alt="Dashboard"><br><sub><b>Dashboard</b> — XP, level, streak, todo status and deadlines</sub></td>
   </tr>
 </table>
+
+### Color themes
+
+Six dark tones in **Settings → Appearance**; the logo, floating icon and quick-add panel follow the theme.
+
+<img src="docs/screenshots/themes.png" alt="The six color themes: Midnight, Graphite, Ocean, Forest, Plum, Ember">
 
 ## Feature tour
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/gifs/quick-add.gif" alt="Quick add from the floating icon"><br><sub><b>Quick add</b> — always-on-top OTDO icon (or a global shortcut) adds a todo or note line to today's note from any app; the <i>Today</i> tab ticks off today's todos</sub></td>
+    <td width="50%"><img src="docs/gifs/quick-add.gif" alt="Quick add from the floating icon"><br><sub><b>Quick add</b> — always-on-top OTDO icon (or a global shortcut) adds a todo or note line to today's note from any app; the <i>Today</i> tab ticks off today's todos, the <i>Links</i> tab opens links saved in your notes</sub></td>
     <td width="50%"><img src="docs/gifs/dashboard-todos.gif" alt="Dashboard card opens a todo list"><br><sub><b>Dashboard → todo list</b> — click Due today / High priority / Overdue, change status, jump to the note</sub></td>
   </tr>
   <tr>
@@ -162,7 +170,7 @@ Pushing a tag `v*` runs `.github/workflows/release.yml`, which builds on macOS (
 
 ```bash
 # 1. bump "version" in package.json and merge it (the workflow fails if the tag and version differ)
-git tag v1.0.10 && git push origin v1.0.10
+git tag v1.0.14 && git push origin v1.0.14
 ```
 
 macOS builds are **ad-hoc signed** (`scripts/adhoc-sign.js`) but not notarized, so on first launch macOS may say Apple cannot verify the app. Open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr /Applications/OTDO.app`. Pick the `arm64` build on Apple Silicon and the `x64` build on Intel Macs. Removing the warning entirely needs an Apple Developer ID certificate and notarization.
@@ -176,7 +184,7 @@ Update the top-level fields in `package.json`:
 ```json
 {
   "name": "otdo",
-  "version": "1.0.10",
+  "version": "1.0.14",
   "description": "OTDO - Simple Todo & Note App",
   "author": "Your Name <email@example.com>"
 }
@@ -184,7 +192,7 @@ Update the top-level fields in `package.json`:
 
 | Field | Purpose |
 |-------|---------|
-| `version` | Appears in output names (`OTDO-1.0.10-arm64.dmg`) |
+| `version` | Appears in output names (`OTDO-1.0.14-arm64.dmg`) |
 | `author` | Clears electron-builder author warnings; package metadata |
 
 ### 2. Icon (optional)
@@ -356,7 +364,7 @@ otdo/
 │                            # remindCommandParser, noteGraph, reminderSounds,
 │                            # notesFolderScan, appBackup, todoNaturalDate,
 │                            # editorSearch, noteImages, quickAdd, noteHistory,
-│                            # blockOps, recentNotes, noteLinks, …
+│                            # blockOps, recentNotes, noteLinks, themes, …
 ├── USER_GUIDE.md
 ├── CLAUDE.md                # Agent / developer notes
 └── package.json
