@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  HardDrive, Cloud, Send, Moon, Sun, Folder, PenLine, ListTodo,
+  HardDrive, Cloud, Send, Palette, Check, Folder, PenLine, ListTodo,
   CheckCircle, XCircle, Loader, ExternalLink, Eye, EyeOff, ArrowLeft, Download, Bell, Volume2, Trash2, RefreshCw, Zap, MessageSquare
 } from 'lucide-react'
 import QuickAddSettings from './QuickAddSettings'
@@ -13,6 +13,7 @@ import { connectGoogleDrive, cancelGoogleDriveConnect } from '../../lib/googleDr
 import { clampPadding } from '../../lib/editorLayout'
 import { delaySecondsToMs, formatDelaySecondsInput } from '../../lib/notePersistStatus'
 import { FONT_SIZE_OPTIONS } from '../../lib/fontScale'
+import { THEMES } from '../../lib/themes'
 import { HELP_TELEGRAM_COMMANDS } from '../../lib/keyboardShortcuts'
 import {
   REMINDER_SOUND_OPTIONS,
@@ -208,6 +209,7 @@ export default function SettingsPage() {
   const telegramConnected = useSettingsStore(s => s.telegramConnected)
   const editorLineNumbers = useSettingsStore(s => s.editorLineNumbers)
   const editorSpellCheck = useSettingsStore(s => s.editorSpellCheck)
+  const theme = useSettingsStore(s => s.theme)
   const appFontSize = useSettingsStore(s => s.appFontSize)
   const editorFontSize = useSettingsStore(s => s.editorFontSize)
   const editorAutoSaveMs = useSettingsStore(s => s.editorAutoSaveMs)
@@ -420,25 +422,38 @@ export default function SettingsPage() {
 
         <div className="space-y-6">
           {/* Appearance */}
-          <Section icon={Moon} title="Appearance">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-body-md text-text">Theme</div>
-                <div className="text-body-sm text-text-muted">Choose your preferred color scheme</div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-accent text-white text-body-sm font-medium"
-                >
-                  <Moon size={15} /> Dark
-                </button>
-                <button
-                  disabled
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-surface2 text-text-faint text-body-sm cursor-not-allowed"
-                  title="Coming soon"
-                >
-                  <Sun size={15} /> Light
-                </button>
+          <Section icon={Palette} title="Appearance">
+            <div>
+              <div className="text-body-md text-text">Theme</div>
+              <div className="text-body-sm text-text-muted">Color tone of every OTDO window</div>
+              <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-3 mt-3">
+                {THEMES.map(t => (
+                  // data-theme on the button gives it that theme's colors, so it previews itself.
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === t.id}
+                    data-theme={t.id}
+                    onClick={() => update({ theme: t.id }, true)}
+                    className={`rounded-xl border-2 bg-primary p-2.5 text-left transition-colors ${
+                      theme === t.id ? 'border-accent' : 'border-border hover:border-text-faint'
+                    }`}
+                  >
+                    <span className="flex gap-2 h-12" aria-hidden="true">
+                      <span className="w-1/4 rounded-md bg-surface" />
+                      <span className="flex-1 flex flex-col justify-center gap-1.5">
+                        <span className="h-1.5 w-3/4 rounded-full bg-text" />
+                        <span className="h-1.5 w-1/2 rounded-full bg-text-faint" />
+                        <span className="h-1.5 w-1/3 rounded-full bg-accent" />
+                      </span>
+                    </span>
+                    <span className="flex items-center justify-between mt-2 text-body-sm font-medium text-text">
+                      {t.label}
+                      {theme === t.id && <Check size={14} className="text-accent-hover" />}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
             <FontSizeSelect

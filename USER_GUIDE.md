@@ -87,6 +87,7 @@ Sidebar'daki **Calendar** bölümü:
 - Noktalı günlerde not vardır; bugün accent halka ile vurgulanır.
 - **Previous / Next month** ile ay değiştirin; **Today** bugüne gider ve notu açar.
 - Notlar otomatik **`calendar`** klasöründe oluşur; ad formatı örn. `Jul 9, 2026`, ikon: calendar.
+- Sidebar'da bu klasör **Daily notes** adıyla görünür: son 7 gün (*Today*, *Yesterday*, …) ve sabitlenen günler üstte, daha eskiler kapalı ay başlıkları altında. Eski bir günü açınca ayı kendiliğinden açılır; bölümün açık/kapalı durumu hatırlanır.
 
 ### Alt navigasyon
 
@@ -693,7 +694,7 @@ En çok açtığınız linkler üstte görünür. Canvas notlarındaki linkler l
 ## Ayarlar
 
 ### Appearance
-- Tema (şu an yalnızca Dark; Light planlanıyor)
+- Tema: altı koyu renk tonu — **Midnight** (varsayılan), **Graphite** (nötr gri), **Ocean** (petrol mavisi), **Forest** (yosun yeşili), **Plum** (mürdüm), **Ember** (sıcak kiremit). Seçim anında tüm pencerelere (yüzen ikon ve küçük panel dahil) uygulanır
 - Arayüz font boyutu
 
 ### Editor
@@ -855,7 +856,7 @@ Settings → Google Drive → **Connect** ile yeniden giriş yapın. Sync sıras
 
 ### Açık tema ne zaman?
 
-Planlanıyor; Settings'te Light şu an devre dışı.
+Şu an yok. Settings → Appearance altında altı koyu renk teması var.
 
 ---
 

@@ -115,7 +115,7 @@ function FolderNode({ folder, depth = 0 }) {
         <span className="text-text-faint flex-none">
           {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         </span>
-        <span style={{ color: tagCfg?.color || '#94A3B8' }} className="flex-none">
+        <span style={{ color: tagCfg?.color || 'rgb(var(--c-text-muted))' }} className="flex-none">
           {expanded ? <FolderOpen size={15} /> : <Folder size={15} />}
         </span>
         <span className="text-body-sm text-text-muted truncate flex-1">{folder.name}</span>

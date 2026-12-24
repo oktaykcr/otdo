@@ -1,7 +1,7 @@
 import { TAG_CONFIG, TAG_OPTIONS } from './ColorTag'
 import { NOTE_ICON_OPTIONS, getNoteIcon } from '../../lib/noteIcons'
 
-const DEFAULT_COLOR = '#E2E8F0'
+const DEFAULT_COLOR = 'rgb(var(--c-text))'
 
 const COLOR_OPTIONS = [
   { value: null, label: 'Default', color: DEFAULT_COLOR },

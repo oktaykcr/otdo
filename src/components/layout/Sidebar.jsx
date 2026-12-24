@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import {
   FolderOpen, Folder, Plus, Settings, HardDrive, Cloud, GitBranch, Bell,
   ChevronRight, ChevronDown, Trash2, ArrowRight, ArrowLeft, Loader, Pin,
-  LayoutDashboard, CalendarClock, CircleHelp, FoldVertical, UnfoldVertical, RotateCcw,
+  LayoutDashboard, Calendar, CalendarClock, CircleHelp, FoldVertical, UnfoldVertical, RotateCcw,
 } from 'lucide-react'
 import useNoteStore from '../../store/noteStore'
 import useSettingsStore from '../../store/settingsStore'
@@ -20,6 +20,7 @@ import SidebarCalendar from './SidebarCalendar'
 import { isMac } from '../../lib/platform'
 import { SIDEBAR_BRAND_HEIGHT, EDITOR_META_HEIGHT, EDITOR_TAB_BAR_HEIGHT } from '../../lib/editorLayout'
 import { notesInFolder, foldersInParent, isFolderDescendant, compareNotes } from '../../lib/noteOrder'
+import { findCalendarFolder, groupDailyNotes, dailyNoteLabel } from '../../lib/calendarNotes'
 import { trashedNotes, daysUntilPurge } from '../../lib/noteTrash'
 import { SidebarCloseButton } from './SidebarToggle'
 import AppLogo from '../common/AppLogo'
@@ -488,7 +489,7 @@ function NoteListEndDropZone({ folderId, depth, onReorder }) {
 }
 
 function NoteRow({
-  note, depth, folderId, onContextMenu, onOpenNote, onReorder,
+  note, label = note.name, depth, folderId, onContextMenu, onOpenNote, onReorder,
   showMoveToDrive, showMoveToLocal, showSyncDrive, draggable,
 }) {
   const activeNoteId = useNoteStore(s => s.activeNoteId)
@@ -502,7 +503,7 @@ function NoteRow({
   const tagCfg       = note.tag ? TAG_CONFIG[note.tag] : null
   const isActive     = note.id === activeNoteId
   const isPinned     = !!note.pinned
-  const iconColor    = tagCfg?.color || '#E2E8F0'
+  const iconColor    = tagCfg?.color || 'rgb(var(--c-text))'
   const NoteIcon     = getNoteIcon(note.icon)
 
   const handleSync = async (e) => {
@@ -542,6 +543,8 @@ function NoteRow({
         e.dataTransfer.effectAllowed = 'move'
       }}
       onDragEnd={() => setDropHint(null)}
+      aria-current={isActive || undefined}
+      title={label === note.name ? undefined : note.name}
       onClick={() => onOpenNote(note.id)}
       onContextMenu={e => { e.preventDefault(); onContextMenu(e, note) }}
       style={{ paddingLeft: `${depth * 12 + 8}px` }}
@@ -555,7 +558,7 @@ function NoteRow({
     >
       <NoteIcon size={13} className="flex-none" style={{ color: iconColor }} />
       <span className={`text-body-sm truncate flex-1 leading-tight ${isActive ? 'text-text font-medium' : 'text-text'}`}>
-        {note.name}
+        {label}
       </span>
       <button
         type="button"
@@ -701,11 +704,62 @@ function TrashSection() {
   )
 }
 
+// The `calendar` folder: recent days on top, older ones under collapsed months. Files stay in one folder.
+function DailyNotes({ notes, renderNote }) {
+  const [, refresh] = useState(0)
+  const { recent, months } = groupDailyNotes(notes)
+
+  // "Today" moves on when the app stays open overnight.
+  useEffect(() => {
+    const onFocus = () => refresh(n => n + 1)
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [])
+
+  return (
+    <>
+      {recent.map(renderNote)}
+      {months.map(m => <DailyMonth key={m.key} month={m} renderNote={renderNote} />)}
+    </>
+  )
+}
+
+function DailyMonth({ month, renderNote }) {
+  const activeNoteId = useNoteStore(s => s.activeNoteId)
+  const active = month.notes.some(n => n.id === activeNoteId) ? activeNoteId : null
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => { if (active) setOpen(true) }, [active])
+  useEffect(() => {
+    if (active && open) ref.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  }, [active, open])
+
+  return (
+    <div ref={ref}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center gap-1.5 py-1.5 pl-5 pr-2 rounded-lg text-body-sm text-text-muted
+                   hover:bg-surface2 transition-colors"
+      >
+        <span className="text-text-faint flex-none">
+          {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        </span>
+        <span className="flex-1 truncate text-left leading-tight">{month.label}</span>
+        <span className="text-label text-text-faint tabular-nums">{month.notes.length}</span>
+      </button>
+      {open && month.notes.map(renderNote)}
+    </div>
+  )
+}
+
 function FolderNode({
   folder, depth = 0, onNoteContextMenu, onFolderContextMenu, onOpenNote, onNoteCreated,
   onReorder, onReorderFolder, gdConnected, expandSignal = null,
 }) {
-  const [open, setOpen]           = useState(true)
+  const [openHere, setOpenHere]   = useState(true)
   const [newNote, setNewNote]     = useState(false)
   const [newFolder, setNewFolder] = useState(false)
   const [noteDragOver, setNoteDragOver] = useState(false)
@@ -715,7 +769,14 @@ function FolderNode({
   const deleteFolder = useNoteStore(s => s.deleteFolder)
   const tagCfg       = folder.tag ? TAG_CONFIG[folder.tag] : null
   const children     = foldersInParent(folders, folder.id)
-  const childNotes   = notesInFolder(notes, folder.id)
+  const isDaily      = findCalendarFolder(folders)?.id === folder.id
+  const allNotes     = notesInFolder(notes, folder.id)
+  const dailyNotes   = isDaily ? allNotes.filter(n => n.calendarDate) : []
+  const childNotes   = isDaily ? allNotes.filter(n => !n.calendarDate) : allNotes
+  const dailyOpen    = useSettingsStore(s => s.sidebarDailyOpen)
+  const updateSettings = useSettingsStore(s => s.update)
+  const open         = isDaily ? dailyOpen : openHere
+  const setOpen      = isDaily ? v => updateSettings({ sidebarDailyOpen: v }) : setOpenHere
 
   useEffect(() => {
     if (expandSignal) setOpen(expandSignal.open)
@@ -803,7 +864,7 @@ function FolderNode({
         className={`flex items-center gap-1.5 py-1.5 pr-2 rounded-lg cursor-pointer group transition-all ${
           noteDragOver ? 'bg-accent/20 ring-1 ring-accent/40' : 'hover:bg-surface2'
         } ${folderDragClass}`}
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen(!open)}
         onContextMenu={e => { e.preventDefault(); e.stopPropagation(); onFolderContextMenu(e, folder) }}
         onDragOver={handleDragOver}
         onDragEnter={handleDragOver}
@@ -813,10 +874,11 @@ function FolderNode({
         <span className="text-text-faint flex-none">
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </span>
-        <span className="flex-none" style={{ color: tagCfg?.color || '#94A3B8' }}>
-          {open ? <FolderOpen size={13} /> : <Folder size={13} />}
+        <span className="flex-none" style={{ color: tagCfg?.color || 'rgb(var(--c-text-muted))' }}>
+          {isDaily ? <Calendar size={13} /> : open ? <FolderOpen size={13} /> : <Folder size={13} />}
         </span>
-        <span className="text-body-sm text-text-muted truncate flex-1 leading-tight">{folder.name}</span>
+        <span className="text-body-sm text-text-muted truncate flex-1 leading-tight">{isDaily ? 'Daily notes' : folder.name}</span>
+        {isDaily && <span className="text-label text-text-faint tabular-nums group-hover:hidden">{dailyNotes.length}</span>}
         <div className="hidden group-hover:flex items-center gap-0.5">
           <button onClick={e => { e.stopPropagation(); setNewNote(true) }}
             className="p-0.5 rounded text-text-faint hover:text-text"><Plus size={11} /></button>
@@ -846,6 +908,13 @@ function FolderNode({
           ))}
           {children.length > 0 && (
             <FolderListEndDropZone parentId={folder.id} depth={depth + 1} onReorderFolder={onReorderFolder} />
+          )}
+          {isDaily && (
+            <DailyNotes notes={dailyNotes} renderNote={n => (
+              <NoteRow key={n.id} note={n} label={dailyNoteLabel(n)} depth={depth + 1} folderId={folder.id}
+                onContextMenu={onNoteContextMenu} onReorder={onReorder}
+                onOpenNote={onOpenNote} showMoveToDrive={gdConnected} draggable />
+            )} />
           )}
           {childNotes.map(n => (
             <NoteRow key={n.id} note={n} depth={depth + 1} folderId={folder.id}

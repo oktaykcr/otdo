@@ -2,6 +2,81 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Color themes: RGB channels behind the Tailwind tokens. Usable on any element, e.g. the swatches in Settings.
+   A new theme also goes into src/lib/themes.js and THEME_BG in electron/main.js. */
+:root,
+[data-theme="dark"] {
+  --c-primary: 15 23 42;
+  --c-surface: 30 41 59;
+  --c-surface2: 45 55 72;
+  --c-border: 51 65 85;
+  --c-accent: 99 102 241;
+  --c-accent-hover: 129 140 248;
+  --c-text: 241 245 249;
+  --c-text-muted: 148 163 184;
+  --c-text-faint: 100 116 139;
+}
+
+[data-theme="graphite"] {
+  --c-primary: 20 20 22;
+  --c-surface: 31 31 34;
+  --c-surface2: 44 44 49;
+  --c-border: 58 58 65;
+  --c-accent: 79 112 206;
+  --c-accent-hover: 138 164 236;
+  --c-text: 242 242 243;
+  --c-text-muted: 163 163 173;
+  --c-text-faint: 116 116 127;
+}
+
+[data-theme="ocean"] {
+  --c-primary: 7 25 31;
+  --c-surface: 16 39 47;
+  --c-surface2: 26 55 65;
+  --c-border: 37 73 85;
+  --c-accent: 11 127 156;
+  --c-accent-hover: 61 180 208;
+  --c-text: 234 246 248;
+  --c-text-muted: 143 176 185;
+  --c-text-faint: 95 130 140;
+}
+
+[data-theme="forest"] {
+  --c-primary: 16 23 15;
+  --c-surface: 27 37 26;
+  --c-surface2: 40 53 38;
+  --c-border: 55 72 47;
+  --c-accent: 92 132 36;
+  --c-accent-hover: 147 189 82;
+  --c-text: 240 245 236;
+  --c-text-muted: 157 176 150;
+  --c-text-faint: 111 132 104;
+}
+
+[data-theme="plum"] {
+  --c-primary: 26 16 32;
+  --c-surface: 41 26 50;
+  --c-surface2: 57 38 69;
+  --c-border: 75 52 89;
+  --c-accent: 177 71 155;
+  --c-accent-hover: 219 123 199;
+  --c-text: 247 239 248;
+  --c-text-muted: 183 160 192;
+  --c-text-faint: 138 112 148;
+}
+
+[data-theme="ember"] {
+  --c-primary: 27 19 16;
+  --c-surface: 42 31 26;
+  --c-surface2: 58 44 37;
+  --c-border: 78 60 50;
+  --c-accent: 191 90 42;
+  --c-accent-hover: 233 138 90;
+  --c-text: 248 241 236;
+  --c-text-muted: 187 165 152;
+  --c-text-faint: 140 117 103;
+}
+
 @layer base {
   * {
     box-sizing: border-box;
@@ -134,69 +209,69 @@
 
 /* react-md-editor dark theme override */
 .w-md-editor {
-  background-color: #1E293B !important;
-  border: 1px solid #334155 !important;
+  background-color: rgb(var(--c-surface)) !important;
+  border: 1px solid rgb(var(--c-border)) !important;
   border-radius: 0.5rem !important;
-  color: #F1F5F9 !important;
+  color: rgb(var(--c-text)) !important;
 }
 
 .w-md-editor-toolbar {
-  background-color: #0F172A !important;
-  border-bottom: 1px solid #334155 !important;
+  background-color: rgb(var(--c-primary)) !important;
+  border-bottom: 1px solid rgb(var(--c-border)) !important;
 }
 
 .w-md-editor-toolbar button {
-  color: #94A3B8 !important;
+  color: rgb(var(--c-text-muted)) !important;
 }
 
 .w-md-editor-toolbar button:hover {
-  color: #F1F5F9 !important;
-  background-color: #2D3748 !important;
+  color: rgb(var(--c-text)) !important;
+  background-color: rgb(var(--c-surface2)) !important;
 }
 
 .w-md-editor-text-pre,
 .w-md-editor-text-input,
 .w-md-editor-text {
-  background-color: #1E293B !important;
-  color: #F1F5F9 !important;
+  background-color: rgb(var(--c-surface)) !important;
+  color: rgb(var(--c-text)) !important;
   font-family: 'JetBrains Mono', monospace !important;
   font-size: 0.875rem !important;
 }
 
 .wmde-markdown {
-  background-color: #0F172A !important;
-  color: #F1F5F9 !important;
+  background-color: rgb(var(--c-primary)) !important;
+  color: rgb(var(--c-text)) !important;
   font-family: 'Inter', sans-serif !important;
 }
 
 .wmde-markdown h1, .wmde-markdown h2, .wmde-markdown h3 {
-  color: #F1F5F9 !important;
-  border-bottom-color: #334155 !important;
+  color: rgb(var(--c-text)) !important;
+  border-bottom-color: rgb(var(--c-border)) !important;
 }
 
 .wmde-markdown code {
-  background-color: #2D3748 !important;
-  color: #818CF8 !important;
+  background-color: rgb(var(--c-surface2)) !important;
+  color: rgb(var(--c-accent-hover)) !important;
   font-family: 'JetBrains Mono', monospace !important;
 }
 
 .wmde-markdown pre {
-  background-color: #0F172A !important;
-  border: 1px solid #334155 !important;
+  background-color: rgb(var(--c-primary)) !important;
+  border: 1px solid rgb(var(--c-border)) !important;
 }
 
 .wmde-markdown blockquote {
-  border-left-color: #6366F1 !important;
-  background-color: rgba(99,102,241,0.08) !important;
-  color: #94A3B8 !important;
+  border-left-color: rgb(var(--c-accent)) !important;
+  background-color: rgb(var(--c-accent) / 0.08) !important;
+  color: rgb(var(--c-text-muted)) !important;
 }
 
 .wmde-markdown a {
-  color: #818CF8 !important;
+  color: rgb(var(--c-accent-hover)) !important;
 }
 
 .wmde-markdown hr {
-  border-color: #334155 !important;
+  border-color: rgb(var(--c-border)) !important;
 }
 
 /* Electron drag region */
@@ -216,12 +291,12 @@
 /* Block editor — formatted text overlay */
 .formatted-block-input {
   color: transparent;
-  caret-color: #f1f5f9;
+  caret-color: rgb(var(--c-text));
   background: transparent;
 }
 
 .formatted-block-input::selection {
-  background: rgba(99, 102, 241, 0.35);
+  background: rgb(var(--c-accent) / 0.35);
   color: transparent;
 }
 
@@ -251,7 +326,7 @@
 
 .code-block-input-editing {
   color: #abb2bf;
-  caret-color: #f1f5f9;
+  caret-color: rgb(var(--c-text));
   margin: 0;
   border: 0;
   overflow-x: auto;
@@ -259,11 +334,11 @@
 }
 
 .code-block-input-editing::selection {
-  background: rgba(99, 102, 241, 0.35);
+  background: rgb(var(--c-accent) / 0.35);
 }
 
 .code-block-empty {
-  color: #64748b;
+  color: rgb(var(--c-text-faint));
 }
 
 .code-block-highlight.hljs {

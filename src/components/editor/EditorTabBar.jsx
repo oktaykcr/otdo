@@ -42,7 +42,7 @@ export default function EditorTabBar({ paneId, isActivePane, onActivatePane }) {
           const label = note?.name || 'Untitled'
           const tagCfg = note?.tag ? TAG_CONFIG[note.tag] : null
           const NoteIcon = note ? getNoteIcon(note.icon) : null
-          const iconColor = tagCfg?.color || (isActive ? '#E2E8F0' : '#94A3B8')
+          const iconColor = tagCfg?.color || (isActive ? 'rgb(var(--c-text))' : 'rgb(var(--c-text-muted))')
 
           return (
             <div

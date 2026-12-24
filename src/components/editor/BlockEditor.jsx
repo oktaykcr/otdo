@@ -780,7 +780,7 @@ export default function BlockEditor({
       ref={columnRef}
       className={`space-y-0.5 ${
         showBounds
-          ? 'border border-dashed border-accent/40 rounded-xl bg-surface/10 px-3 py-2 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.06)]'
+          ? 'border border-dashed border-accent/40 rounded-xl bg-surface/10 px-3 py-2 shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.06)]'
           : ''
       }`}
       style={embedded ? { fontSize: `${editorBasePx}px` } : { ...columnStyle, fontSize: `${editorBasePx}px` }}

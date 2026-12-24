@@ -29,6 +29,7 @@ export const DEFAULTS = {
   sidebarOpen: true,
   sidebarLocalOpen: true,
   sidebarDriveOpen: true,
+  sidebarDailyOpen: true,
   editorAutoSaveMs: 1500,
   gdAutoSyncMs: 5000,
   gdClientId: '',

@@ -66,7 +66,7 @@ OTDO is a desktop **todo & note-taking** app built with **React + Electron + Tai
 - **Folder tree** — Local / Drive sections, drag-and-drop reorder, nested folders; deleting a folder moves its notes to Trash and removes the (now empty) folder from disk
 - **Notes folder scan** — Existing `.md` / `.canvas.json` files under the Notes Folder Path are picked up on every launch; **Sync from folder** in Settings → Local Storage does it on demand
 - **Trash** — Soft delete to `.otdo-trash`; restore, permanent delete, empty trash; retention 7–60 days
-- **Calendar notes** — Journal notes from the sidebar calendar (`calendar` folder); today's note offers to **move unfinished todos** from earlier day notes into it
+- **Calendar notes** — Journal notes from the sidebar calendar (`calendar` folder), listed in the sidebar as *Daily notes*: the last 7 days on top, older ones under collapsed months; today's note offers to **move unfinished todos** from earlier day notes into it
 - **Graph** — `@mention` relationship map (zoom / pan / fit)
 - **Backlinks** — *Linked from* list under each note shows the notes that `@mention` it, with the line, click to open
 - **Version history** — The history icon in the toolbar lists earlier versions of a note (kept on save, at most every 10 minutes, last 50); preview and restore, the current text is kept as a version first
@@ -123,7 +123,7 @@ Active schedules and history live on the **Notifications** page. Scheduling uses
 - The bug icon at the bottom right opens this log in the app (Refresh, Copy, Show file, Clear)
 
 ### UI
-- **Dark theme** only (light theme planned)
+- **Color themes** — six dark tones (Midnight, Graphite, Ocean, Forest, Plum, Ember) in Settings → Appearance; applied to every window at once, including the floating icon and quick-add panel (no light theme)
 - Configurable editor (line numbers, spell check, font, padding, max width, alignment)
 - Sidebar hide/show; Help overlay
 - macOS title bar; dock badge for unread notifications
@@ -189,13 +189,13 @@ Update the top-level fields in `package.json`:
 
 ### 2. Icon (optional)
 
-If `build/icon.png` (1024×1024 recommended) changed:
+If you changed `build/icon.svg` (the source of all app icons; `AppLogo.jsx` draws the same mark in the app):
 
 ```bash
 npm run icons:mac
 ```
 
-Produces `build/icon.icns`.
+Produces `build/icon.png`, `build/icon-win.png`, `build/icon.icns` and `public/icon.png`.
 
 ### 3. Build commands
 

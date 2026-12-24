@@ -203,6 +203,16 @@ function isSafeExternalUrl(url) {
   }
 }
 
+// Window color until the page paints: each theme's --c-primary in src/index.css.
+const THEME_BG = {
+  dark: '#0F172A',
+  graphite: '#141416',
+  ocean: '#07191F',
+  forest: '#10170F',
+  plum: '#1A1020',
+  ember: '#1B1310',
+}
+
 function createWindow() {
   const isMac = process.platform === 'darwin'
   const icons = resolveAppIcons()
@@ -215,7 +225,7 @@ function createWindow() {
     title: APP_NAME,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
     trafficLightPosition: isMac ? { x: 16, y: 19 } : undefined,
-    backgroundColor: '#0F172A',
+    backgroundColor: THEME_BG[store?.get('settings')?.theme] || THEME_BG.dark,
     ...(icons.window ? { icon: icons.window } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

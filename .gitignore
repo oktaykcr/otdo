@@ -11,6 +11,7 @@ build/*
 !build/icon.icns
 !build/icon.png
 !build/icon-win.png
+!build/icon.svg
 
 # Logs
 logs

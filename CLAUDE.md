@@ -5,7 +5,7 @@ OTDO is a desktop todo & note-taking app built with **React + Electron + Tailwin
 - Markdown notes (`.md`) and canvas notes (`.canvas.json`) on the filesystem under `notesPath`
 - Soft-deleted notes in `notesPath/.otdo-trash` (retention configurable)
 - Todos, settings, notifications, quick reminders, gamification in Electron `userData` via `electron-store`
-- Dark theme only (light mode planned)
+- Dark only (no light mode), six color themes
 - No auth/login/user profiles
 - Google Drive, Telegram and Slack integrations are generic (user provides own credentials)
 
@@ -17,7 +17,7 @@ npm run build             # Vite production + electron-builder (current platform
 npm run build:mac         # macOS signed build
 npm run build:mac:unsigned  # macOS unsigned (local test)
 npm run electron          # Electron against built dist
-npm run icons:mac         # Generate build/icon.icns
+npm run icons:mac         # Generate all icon files from build/icon.svg
 npm test                  # Self-checks + Playwright UI tests (CI runs this on PRs)
 ```
 
@@ -98,6 +98,7 @@ window.api.platform / isElectron
 - `src/lib/driveSync.js` / `driveAuth.js` — Drive sync helpers
 
 ## Design Tokens
+Themes: palettes are CSS variables in `src/index.css` (`[data-theme]`, RGB channels), ids in `src/lib/themes.js`, launch window color in `THEME_BG` (`electron/main.js`). Use Tailwind tokens or `rgb(var(--c-accent))`, never hardcoded hex, for UI chrome. Quick windows get the theme via localStorage `otdo-theme` (storage event). Default theme (`dark` = Midnight):
 ```
 bg-primary:    #0F172A   (main background)
 bg-surface:    #1E293B   (cards/panels)
@@ -157,6 +158,7 @@ Free-form `#tags` on notes are separate from these color labels.
 - Pasted images: `src/lib/noteImages.js` saves to `notesPath/.otdo-assets/<uuid>.<ext>`; image block = `![alt](.otdo-assets/…)` line; only that folder is read back (base64 via `fs.readFile(path, { encoding: 'base64' })`)
 - `noteStore.writeNoteContent` / `appendToNote` change a note without opening it; open editors reload via `noteRevs`
 - Carry-over: `findCarryOverTodos` / `carryOverTodos` move open todos from earlier day notes into today's (`CarryOverBanner`)
+- Daily notes in the sidebar: the root `calendar` folder renders as `DailyNotes` (`groupDailyNotes` / `dailyNoteLabel` in `lib/calendarNotes.js`; view only, files stay flat); open state in setting `sidebarDailyOpen`
 - Repeating todos: `todo.recurrence` (daily|weekly|monthly); completing one runs `todoStore.spawnNextOccurrence` → `noteStore.placeRecurringTodo`
 - Quick-add dates: `src/lib/todoNaturalDate.js` (`parseTodoText`; self-check `node scripts/check-natural-dates.mjs`)
 - Backlinks: `NoteBacklinks` under each note (`findBacklinks` in `lib/noteMentions.js`)

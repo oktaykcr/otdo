@@ -271,7 +271,7 @@ export default function NoteGraphCanvas({ onNodeClick, className = '' }) {
                   markerHeight="6"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#6366F1" fillOpacity="0.6" />
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="rgb(var(--c-accent))" fillOpacity="0.6" />
                 </marker>
               </defs>
 
@@ -285,7 +285,7 @@ export default function NoteGraphCanvas({ onNodeClick, className = '' }) {
                     key={`${edge.source}-${edge.target}`}
                     d={edgePath(s.x, s.y, t.x, t.y, nodeRadius)}
                     fill="none"
-                    stroke="#6366F1"
+                    stroke="rgb(var(--c-accent))"
                     strokeOpacity={dimmed ? 0.1 : hoverId ? 0.8 : 0.45}
                     strokeWidth={(hoverId && !dimmed ? 2 : 1.5) / zoom}
                     markerEnd="url(#graph-page-arrow)"
@@ -297,7 +297,7 @@ export default function NoteGraphCanvas({ onNodeClick, className = '' }) {
                 const isActive = node.id === activeNoteId
                 const isHover = node.id === hoverId
                 const dimmed = connectedIds && !connectedIds.has(node.id)
-                const fill = node.cloudSync ? '#3B82F6' : '#6366F1'
+                const fill = node.cloudSync ? '#3B82F6' : 'rgb(var(--c-accent))'
                 const showLabel = labelsVisible > 0 || isHover || isActive
                 const textOpacity = isHover || isActive ? 1 : labelsVisible
 
@@ -316,7 +316,7 @@ export default function NoteGraphCanvas({ onNodeClick, className = '' }) {
                         cy={node.y}
                         r={nodeRadius + 6}
                         fill="none"
-                        stroke="#6366F1"
+                        stroke="rgb(var(--c-accent))"
                         strokeWidth={2.5 / zoom}
                         strokeOpacity="0.5"
                       />
@@ -327,7 +327,7 @@ export default function NoteGraphCanvas({ onNodeClick, className = '' }) {
                       r={nodeRadius}
                       fill={fill}
                       fillOpacity={dimmed ? 0.2 : isHover ? 1 : 0.88}
-                      stroke={isHover ? '#F1F5F9' : 'transparent'}
+                      stroke={isHover ? 'rgb(var(--c-text))' : 'transparent'}
                       strokeWidth={2 / zoom}
                     />
                     {showLabel && node.name && (
@@ -335,7 +335,7 @@ export default function NoteGraphCanvas({ onNodeClick, className = '' }) {
                         x={node.x}
                         y={node.y + nodeRadius + 14}
                         textAnchor="middle"
-                        fill="#F1F5F9"
+                        fill="rgb(var(--c-text))"
                         opacity={textOpacity}
                         fontSize={12}
                         fontWeight={isActive || isHover ? 600 : 500}
