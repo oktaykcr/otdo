@@ -1286,7 +1286,8 @@ const useNoteStore = create((set, get) => {
       const targetPath = buildNotePath(basePath, restored, folders)
       if (note.path && targetPath) {
         const moved = await moveNoteFile(note.path, targetPath)
-        if (moved.ok) nextPath = moved.path
+        if (!moved.ok) return { ok: false, error: moved.error } // stays in Trash
+        nextPath = moved.path
       } else if (targetPath) {
         nextPath = targetPath
       }

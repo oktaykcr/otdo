@@ -72,18 +72,19 @@ Drive bağlı değilse bölümde **Connect in Settings →** bağlantısı gör�
 | Aç | Tıkla |
 | Pin / Unpin | Hover pin ikonu veya sağ tık → **Pin note** / **Unpin note** (sabitlenenler üstte) |
 | Yeniden adlandır, ikon, renk | Sağ tık menüsü |
-| Move to folder | Sağ tık → **Move to folder** → Root veya klasör |
+| Move to folder | Sağ tık → **Move to folder** → Root veya klasör; 9 ve üzeri klasörde arama kutusu çıkar (yaz, `↑↓`, Enter) (hedefte aynı adlı not varsa taşınmaz, uyarı çıkar) |
 | Drive'a taşı / Sync | Hover veya sağ tık → **Move to Google Drive** / **Sync to Google Drive** |
 | Local'e taşı | Drive notunda → **Move to Local** |
 | Çöp kutusuna taşı | Sağ tık / hover → **Move to Trash** (onay sonrası soft delete) |
 
-Yeni not modalında **Icon** ve **Color** (renk etiketi) seçebilirsiniz.
+Yeni not modalında **Save in** (Root veya klasör), **Icon** ve **Color** (renk etiketi) seçebilirsiniz.
 
 ### Takvim
 
 Sidebar'daki **Calendar** bölümü:
 
 - Güne tıklayarak o güne özel journal notu açın veya oluşturun.
+- Noktalı bir güne **sağ tıklayınca** o günün notunun menüsü açılır: **Move to Trash**, yeniden adlandırma, klasöre taşıma.
 - Noktalı günlerde not vardır; bugün accent halka ile vurgulanır.
 - **Previous / Next month** ile ay değiştirin; **Today** bugüne gider ve notu açar.
 - Notlar otomatik **`calendar`** klasöründe oluşur; ad formatı örn. `Jul 9, 2026`, ikon: calendar.
@@ -196,7 +197,7 @@ Editör üstündeki **NoteTagsBar** (markdown ve canvas):
 
 | Eylem | Nasıl |
 |-------|-------|
-| Ekle | **Add tag** / `+` → etiket adı |
+| Ekle | **Add tag** / `+` → tüm notlardaki etiketlerde arayın (en çok kullanılan üstte), `↑↓` + Enter ile seçin; yoksa **Create #etiket** ile oluşturun |
 | Yeniden adlandır | `#etiket` tıkla → düzenle → Enter |
 | Sil | Hover → `X` |
 

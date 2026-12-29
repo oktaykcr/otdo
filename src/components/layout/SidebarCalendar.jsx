@@ -9,7 +9,7 @@ import { toCalendarDateKey } from '../../lib/calendarNotes'
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
-export default function SidebarCalendar({ onNoteOpen }) {
+export default function SidebarCalendar({ onNoteOpen, onNoteContextMenu }) {
   const [viewDate, setViewDate] = useState(() => new Date())
   const [expanded, setExpanded] = useState(true)
   const [busyKey, setBusyKey] = useState(null)
@@ -114,6 +114,11 @@ export default function SidebarCalendar({ onNoteOpen }) {
                   type="button"
                   disabled={!!busyKey}
                   onClick={() => handleDayClick(day)}
+                  onContextMenu={e => {
+                    e.preventDefault()
+                    const note = notes.find(n => !n.deletedAt && n.calendarDate === key)
+                    if (note) onNoteContextMenu(e, note)
+                  }}
                   className={`
                     relative aspect-square flex flex-col items-center justify-center rounded-md
                     text-[11px] leading-none transition-colors

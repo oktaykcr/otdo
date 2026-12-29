@@ -16,7 +16,9 @@ async function openPanel(otdo) {
   await otdo.mainWindow('close')
   const bubble = await otdo.window('#/quick/bubble')
   await bubble.getByRole('button').click()
-  return otdo.window('#/quick/panel')
+  const panel = await otdo.window('#/quick/panel')
+  await expect(panel.locator('textarea')).toBeVisible() // keys pressed before the first render are lost
+  return panel
 }
 
 test('quick panel: search 1000+ note links, open with the keyboard, most opened comes first', async ({ win, otdo }) => {
