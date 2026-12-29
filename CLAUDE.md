@@ -18,7 +18,7 @@ npm run build:mac         # macOS signed build
 npm run build:mac:unsigned  # macOS unsigned (local test)
 npm run electron          # Electron against built dist
 npm run icons:mac         # Generate all icon files from build/icon.svg
-npm test                  # Self-checks + Playwright UI tests (CI runs this on PRs)
+npm test                  # Self-checks + Playwright UI tests (local only; CI runs test:unit + vite build)
 ```
 
 ## UI tests

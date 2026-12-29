@@ -69,6 +69,35 @@ test('@ mention links another note', async ({ win, otdo }) => {
   await expect.poll(() => lines(win)).toContain(`first line [Other note](otdo://note/${other.id})`)
 })
 
+test('tags: search existing tags, create a new one, Esc cancels', async ({ win, otdo }) => {
+  const add = async () => {
+    await win.getByRole('button', { name: 'Add tag' }).click()
+    return win.getByRole('combobox', { name: 'Search or create a tag' })
+  }
+  const pick = async text => { const box = await add(); await box.fill(text); return win.getByRole('option') }
+  const tagsOf = name => otdo.config().notesMeta.notes.find(n => n.name === name).tags
+
+  await openNote(win, 'Other note')
+  const options = await pick('Work Stuff')
+  await expect(options).toHaveText(['Create #work-stuff'])
+  await win.keyboard.press('Enter')
+  await expect.poll(() => tagsOf('Other note')).toEqual(['work-stuff'])
+
+  await openNote(win, 'Doc')
+  await expect(await pick('stu')).toHaveText(['#work-stuff1', 'Create #stu'])
+  await win.keyboard.press('Escape')
+  await expect(win.getByRole('option')).toHaveCount(0)
+  expect(tagsOf('Doc')).toEqual([])
+
+  await pick('stu')
+  await win.keyboard.press('Enter') // the existing tag comes first
+  await expect.poll(() => tagsOf('Doc')).toEqual(['work-stuff'])
+
+  await pick('stu')
+  await win.getByRole('option', { name: 'Create #stu' }).click()
+  await expect.poll(() => tagsOf('Doc')).toEqual(['work-stuff', 'stu'])
+})
+
 test('tags: add a tag to the note', async ({ win, otdo }) => {
   await win.getByRole('button', { name: 'Add tag' }).click()
   await win.getByPlaceholder('tag name').fill('work')

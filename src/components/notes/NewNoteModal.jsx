@@ -3,6 +3,8 @@ import { Loader, FileText, LayoutTemplate } from 'lucide-react'
 import useNoteStore from '../../store/noteStore'
 import { NoteAppearancePicker } from '../common/NoteAppearancePicker'
 import Modal from '../common/Modal'
+import { flattenFolders } from '../../lib/noteOrder'
+import { folderLabel } from '../../lib/calendarNotes'
 import { NOTE_TYPE_MARKDOWN, NOTE_TYPE_CANVAS } from '../../lib/noteCanvas'
 
 const NOTE_TYPES = [
@@ -27,7 +29,10 @@ export default function NewNoteModal({ open, onClose, folderId, cloudSync = fals
   const [noteType, setNoteType] = useState(NOTE_TYPE_MARKDOWN)
   const [icon, setIcon] = useState('file-text')
   const [tag, setTag] = useState(null)
+  const [targetId, setTargetId] = useState(folderId)
   const [phase, setPhase] = useState(null)
+  const folders = useNoteStore(s => s.folders)
+  const notes = useNoteStore(s => s.notes)
   const addNote = useNoteStore(s => s.addNote)
   const moveNoteToDrive = useNoteStore(s => s.moveNoteToDrive)
 
@@ -37,9 +42,10 @@ export default function NewNoteModal({ open, onClose, folderId, cloudSync = fals
       setNoteType(NOTE_TYPE_MARKDOWN)
       setIcon('file-text')
       setTag(null)
+      setTargetId(folderId)
       setPhase(null)
     }
-  }, [open])
+  }, [open, folderId])
 
   const selectType = (type) => {
     setNoteType(type)
@@ -47,16 +53,20 @@ export default function NewNoteModal({ open, onClose, folderId, cloudSync = fals
     if (preset) setIcon(preset.defaultIcon)
   }
 
+  // Same name + type + folder is the same file: creating it would overwrite the existing note.
+  const taken = notes.some(n => !n.deletedAt && (n.folderId ?? null) === (targetId ?? null)
+    && (n.type || NOTE_TYPE_MARKDOWN) === noteType && n.name.toLowerCase() === name.trim().toLowerCase())
+
   const submit = async (e) => {
     e.preventDefault()
-    if (!name.trim() || phase) return
+    if (!name.trim() || taken || phase) return
     setPhase('creating')
     try {
       const defaultIcon = noteType === NOTE_TYPE_CANVAS ? 'layout' : 'file-text'
       const note = await addNote({
         name: name.trim(),
         type: noteType,
-        folderId,
+        folderId: targetId,
         icon: icon === defaultIcon && noteType === NOTE_TYPE_MARKDOWN ? null : icon,
         tag,
         cloudSync,
@@ -99,7 +109,26 @@ export default function NewNoteModal({ open, onClose, folderId, cloudSync = fals
             required
             disabled={!!phase}
           />
+          {taken && <p role="alert" className="text-label text-tag-important mt-1.5">A note with this name already exists there.</p>}
         </div>
+
+        {!cloudSync && folders.length > 0 && (
+          <div>
+            <label htmlFor="new-note-folder" className="label block mb-1.5">Save in</label>
+            <select
+              id="new-note-folder"
+              className="input"
+              value={targetId ?? ''}
+              onChange={e => setTargetId(e.target.value || null)}
+              disabled={!!phase}
+            >
+              <option value="">Root (no folder)</option>
+              {flattenFolders(folders).map(({ folder, depth }) => (
+                <option key={folder.id} value={folder.id}>{'\u00A0\u00A0'.repeat(depth)}{folderLabel(folder, folders)}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div>
           <span className="label block mb-2">Type</span>
@@ -141,7 +170,7 @@ export default function NewNoteModal({ open, onClose, folderId, cloudSync = fals
           </button>
           <button
             type="submit"
-            disabled={!!phase}
+            disabled={!!phase || taken}
             className="btn-primary flex-1 btn-sm inline-flex items-center justify-center gap-1.5"
           >
             {phase && <Loader size={13} className="animate-spin" />}

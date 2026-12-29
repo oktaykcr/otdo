@@ -19,8 +19,8 @@ import SidebarCalendar from './SidebarCalendar'
 
 import { isMac } from '../../lib/platform'
 import { SIDEBAR_BRAND_HEIGHT, EDITOR_META_HEIGHT, EDITOR_TAB_BAR_HEIGHT } from '../../lib/editorLayout'
-import { notesInFolder, foldersInParent, isFolderDescendant, compareNotes } from '../../lib/noteOrder'
-import { findCalendarFolder, groupDailyNotes, dailyNoteLabel } from '../../lib/calendarNotes'
+import { notesInFolder, foldersInParent, flattenFolders, isFolderDescendant, compareNotes } from '../../lib/noteOrder'
+import { findCalendarFolder, folderLabel, groupDailyNotes, dailyNoteLabel } from '../../lib/calendarNotes'
 import { trashedNotes, daysUntilPurge } from '../../lib/noteTrash'
 import { SidebarCloseButton } from './SidebarToggle'
 import AppLogo from '../common/AppLogo'
@@ -47,82 +47,84 @@ function isLocalNote(note) {
   return !note.cloudSync
 }
 
+const FOLDER_SEARCH_FROM = 9 // about four folders are visible at once; a short list needs no search box
+
 function MoveToFolderSection({ note, onClose }) {
   const folders = useNoteStore(s => s.folders)
   const moveNoteToFolder = useNoteStore(s => s.moveNoteToFolder)
   const [moving, setMoving] = useState(false)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const activeRef = useRef(null)
+
+  useEffect(() => { activeRef.current?.scrollIntoView({ block: 'nearest' }) }, [active])
 
   const handleMove = async (folderId) => {
     setMoving(true)
-    await moveNoteToFolder(note.id, folderId)
+    const result = await moveNoteToFolder(note.id, folderId)
     setMoving(false)
     onClose()
+    if (!result.ok) alert(`Could not move the note: ${result.error}`)
   }
 
-  const renderFolder = (folder, depth = 0) => {
-    const isCurrent = note.folderId === folder.id
-    return (
-      <div key={folder.id}>
-        <button
-          type="button"
-          disabled={moving || isCurrent}
-          onMouseDown={e => e.preventDefault()}
-          onClick={() => handleMove(folder.id)}
-          style={{ paddingLeft: `${12 + depth * 12}px` }}
-          className={`w-full flex items-center gap-2 py-1.5 pr-2 rounded-lg text-body-sm text-left transition-colors ${
-            isCurrent
-              ? 'text-accent bg-accent/10 cursor-default'
-              : 'text-text-muted hover:bg-surface2 hover:text-text'
-          }`}
-        >
-          <Folder size={12} className="flex-none" />
-          <span className="truncate">{folder.name}</span>
-        </button>
-        {folders.filter(f => f.parentId === folder.id).map(f => renderFolder(f, depth + 1))}
-      </div>
-    )
+  const q = query.trim().toLocaleLowerCase()
+  const all = flattenFolders(folders).map(({ folder, depth }) => ({ id: folder.id, label: folderLabel(folder, folders), depth }))
+  // Matches are listed flat, without the note's own folder, so the first one is what Enter picks.
+  const rows = q
+    ? all.filter(f => f.id !== note.folderId && f.label.toLocaleLowerCase().includes(q)).map(f => ({ ...f, depth: 0 }))
+    : [...(note.folderId ? [{ id: null, label: 'Root (no folder)', depth: 0 }] : []), ...all]
+
+  if (!rows.length && !q) return null
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i => Math.min(i + 1, rows.length - 1)) }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => Math.max(i - 1, 0)) }
+    if (e.key === 'Enter' && q && rows[active] && !moving) { e.preventDefault(); handleMove(rows[active].id) }
   }
-
-  const rootFolders = folders.filter(f => !f.parentId)
-  const hasFolders = rootFolders.length > 0
-
-  if (!hasFolders && note.folderId) {
-    return (
-      <div className="px-3 py-2 border-t border-border">
-        <button
-          type="button"
-          disabled={moving}
-          onMouseDown={e => e.preventDefault()}
-          onClick={() => handleMove(null)}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-body-sm
-                     text-text-muted hover:bg-surface2 transition-colors text-left"
-        >
-          Move to root
-        </button>
-      </div>
-    )
-  }
-
-  if (!hasFolders) return null
 
   return (
-    <div className="px-3 py-2 border-t border-border">
+    <div className="px-3 py-2 border-b border-border">
       <span className="text-label text-text-faint block mb-1.5 px-1">Move to folder</span>
+      {folders.length >= FOLDER_SEARCH_FROM && (
+        <input
+          value={query}
+          onChange={e => { setQuery(e.target.value); setActive(0) }}
+          onKeyDown={onKeyDown}
+          placeholder="Search folders…"
+          aria-label="Search folders"
+          spellCheck={false}
+          className="w-full mb-1.5 bg-surface2 text-body-sm text-text rounded-lg px-2.5 py-1
+                     border border-border placeholder:text-text-faint focus:outline-none focus:ring-1 focus:ring-accent"
+        />
+      )}
       <div className="max-h-36 overflow-y-auto space-y-0.5">
-        {note.folderId && (
-          <button
-            type="button"
-            disabled={moving}
-            onMouseDown={e => e.preventDefault()}
-            onClick={() => handleMove(null)}
-            className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-body-sm
-                       text-text-muted hover:bg-surface2 transition-colors text-left"
-          >
-            <HardDrive size={12} className="flex-none" />
-            Root (no folder)
-          </button>
-        )}
-        {rootFolders.map(f => renderFolder(f))}
+        {!rows.length && <p className="px-3 py-1.5 text-label text-text-faint">No folder matches</p>}
+        {rows.map((f, i) => {
+          const isCurrent = f.id !== null && note.folderId === f.id
+          const isActive = !!q && i === active
+          const FolderIcon = f.id ? Folder : HardDrive
+          return (
+            <button
+              key={f.id ?? 'root'}
+              ref={isActive ? activeRef : null}
+              type="button"
+              disabled={moving || isCurrent}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => handleMove(f.id)}
+              style={{ paddingLeft: `${12 + f.depth * 12}px` }}
+              className={`w-full flex items-center gap-2 py-1.5 pr-2 rounded-lg text-body-sm text-left transition-colors ${
+                isCurrent
+                  ? 'text-accent bg-accent/10 cursor-default'
+                  : isActive
+                    ? 'bg-accent/15 text-text'
+                    : 'text-text-muted hover:bg-surface2 hover:text-text'
+              }`}
+            >
+              <FolderIcon size={12} className="flex-none" />
+              <span className="truncate">{f.label}</span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -133,6 +135,7 @@ function MoveToFolderSection({ note, onClose }) {
 function NoteContextMenu({ noteId, position, onClose, gdConnected }) {
   const note = useNoteStore(s => s.notes.find(n => n.id === noteId))
   const updateNoteMeta = useNoteStore(s => s.updateNoteMeta)
+  const deleteNote = useNoteStore(s => s.deleteNote)
   const moveNoteToDrive = useNoteStore(s => s.moveNoteToDrive)
   const syncNoteById = useNoteStore(s => s.syncNoteById)
   const moveNoteToLocal = useNoteStore(s => s.moveNoteToLocal)
@@ -151,19 +154,24 @@ function NoteContextMenu({ noteId, position, onClose, gdConnected }) {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', onKey)
-    document.addEventListener('scroll', onClose, true)
+    const onScroll = (e) => { if (!menuRef.current?.contains(e.target)) onClose() }
+    document.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('mousedown', close)
       document.removeEventListener('keydown', onKey)
-      document.removeEventListener('scroll', onClose, true)
+      document.removeEventListener('scroll', onScroll, true)
     }
   }, [onClose])
 
   if (!note) return null
 
-  const applyName = () => {
+  const saveName = () => {
     const trimmed = name.trim()
     if (trimmed && trimmed !== note.name) updateNoteMeta(note.id, { name: trimmed })
+  }
+
+  const applyName = () => {
+    saveName()
     onClose()
   }
 
@@ -172,6 +180,11 @@ function NoteContextMenu({ noteId, position, onClose, gdConnected }) {
   const handleTogglePin = () => {
     updateNoteMeta(note.id, { pinned: !note.pinned })
     onClose()
+  }
+
+  const handleTrash = () => {
+    onClose()
+    if (window.confirm(`Move "${note.name}" to Trash?`)) deleteNote(note.id)
   }
 
   const handleMoveToDrive = async () => {
@@ -223,18 +236,10 @@ function NoteContextMenu({ noteId, position, onClose, gdConnected }) {
             if (e.key === 'Enter') applyName()
             if (e.key === 'Escape') onClose()
           }}
-          onBlur={applyName}
+          // Focus moving to the folder search keeps the menu open.
+          onBlur={e => (menuRef.current?.contains(e.relatedTarget) ? saveName() : applyName())}
           className="w-full bg-surface2 text-body-sm text-text rounded-lg px-2.5 py-1.5
                      border border-border focus:outline-none focus:ring-1 focus:ring-accent"
-        />
-      </div>
-
-      <div className="px-3 py-3 border-b border-border">
-        <NoteAppearancePicker
-          icon={note.icon}
-          tag={note.tag}
-          onIconChange={icon => setAppearance({ icon: icon === 'file-text' ? null : icon })}
-          onTagChange={tag => setAppearance({ tag })}
         />
       </div>
 
@@ -253,11 +258,30 @@ function NoteContextMenu({ noteId, position, onClose, gdConnected }) {
           <Pin size={14} className={note.pinned ? 'rotate-45' : ''} />
           {note.pinned ? 'Unpin note' : 'Pin note'}
         </button>
+        <button
+          type="button"
+          onMouseDown={e => e.preventDefault()}
+          onClick={handleTrash}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-body-sm text-left
+                     text-tag-important hover:bg-tag-important/10 transition-colors"
+        >
+          <Trash2 size={14} />
+          Move to Trash
+        </button>
       </div>
 
       {isLocalNote(note) && (
         <MoveToFolderSection note={note} onClose={onClose} />
       )}
+
+      <div className="px-3 py-3 border-b border-border">
+        <NoteAppearancePicker
+          icon={note.icon}
+          tag={note.tag}
+          onIconChange={icon => setAppearance({ icon: icon === 'file-text' ? null : icon })}
+          onTagChange={tag => setAppearance({ tag })}
+        />
+      </div>
 
       {gdConnected && (
         <div className="px-3 py-2 space-y-1">
@@ -678,7 +702,10 @@ function TrashSection() {
                 <button
                   type="button"
                   title="Restore"
-                  onClick={() => restoreNote(note.id)}
+                  onClick={async () => {
+                    const result = await restoreNote(note.id)
+                    if (result && !result.ok) alert(`Could not restore the note: ${result.error}`)
+                  }}
                   className="hidden group-hover:flex p-0.5 rounded text-text-faint hover:text-accent flex-none"
                 >
                   <RotateCcw size={11} />
@@ -877,7 +904,7 @@ function FolderNode({
         <span className="flex-none" style={{ color: tagCfg?.color || 'rgb(var(--c-text-muted))' }}>
           {isDaily ? <Calendar size={13} /> : open ? <FolderOpen size={13} /> : <Folder size={13} />}
         </span>
-        <span className="text-body-sm text-text-muted truncate flex-1 leading-tight">{isDaily ? 'Daily notes' : folder.name}</span>
+        <span className="text-body-sm text-text-muted truncate flex-1 leading-tight">{folderLabel(folder, folders)}</span>
         {isDaily && <span className="text-label text-text-faint tabular-nums group-hover:hidden">{dailyNotes.length}</span>}
         <div className="hidden group-hover:flex items-center gap-0.5">
           <button onClick={e => { e.stopPropagation(); setNewNote(true) }}
@@ -1082,7 +1109,8 @@ export default function Sidebar() {
   const rootLocalNotes = notesInFolder(localNotes, null)
 
   const handleReorder = async (noteId, options) => {
-    await reorderNote(noteId, options)
+    const result = await reorderNote(noteId, options)
+    if (!result.ok) alert(`Could not move the note: ${result.error}`)
   }
 
   const handleReorderFolder = async (folderId, options) => {
@@ -1193,7 +1221,7 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <SidebarCalendar onNoteOpen={exitOverlay} />
+      <SidebarCalendar onNoteOpen={exitOverlay} onNoteContextMenu={handleNoteContextMenu} />
 
       <nav
         aria-label="App sections"

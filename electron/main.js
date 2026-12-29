@@ -659,6 +659,11 @@ ipcMain.handle('fs:exists', async (_e, filePath) => {
 
 ipcMain.handle('fs:rename', async (_e, oldPath, newPath) => {
   try {
+    // rename replaces an existing file without asking; same inode = only the letter case changes.
+    const target = fs.statSync(newPath, { throwIfNoEntry: false })
+    if (target && target.ino !== fs.statSync(oldPath).ino) {
+      return { ok: false, error: `"${path.basename(newPath)}" already exists there` }
+    }
     fs.renameSync(oldPath, newPath)
     return { ok: true }
   } catch (err) {

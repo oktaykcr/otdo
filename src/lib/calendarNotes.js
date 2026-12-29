@@ -43,3 +43,7 @@ export function groupDailyNotes(notes, now = new Date()) {
   }
   return { recent, months: [...months.values()] }
 }
+
+export function folderLabel(folder, folders) {
+  return findCalendarFolder(folders)?.id === folder.id ? 'Daily notes' : folder.name
+}

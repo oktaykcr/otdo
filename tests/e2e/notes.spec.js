@@ -192,3 +192,89 @@ test.describe('daily notes in the sidebar', () => {
     await expect(aside.getByText('Yesterday')).toHaveCount(0)
   })
 })
+
+test.describe('note menu and folders', () => {
+  const today = format(new Date(), 'MMM d, yyyy')
+  test.use({
+    seed: {
+      folders: Array.from({ length: 12 }, (_, i) => `Folder ${i + 1}`),
+      notes: [
+        note(today, 'day\n', { folder: 'calendar', calendarDate: format(new Date(), 'yyyy-MM-dd') }),
+        note('Plan', 'root plan\n'),
+        note('Plan', 'work plan\n', { folder: 'Work' }),
+        note('Loose', 'loose\n'),
+      ],
+    },
+  })
+  const rename = win => win.getByText('Rename', { exact: true })
+  // Scrolling the sidebar closes the menu, so let the scroll to the row finish first.
+  const openMenu = async (win, row) => {
+    await row.scrollIntoViewIfNeeded()
+    await win.waitForTimeout(200)
+    await row.click({ button: 'right' })
+    await expect(rename(win)).toBeVisible()
+  }
+  const calendarDay = win => win.locator('aside button.aspect-square').filter({ hasText: new RegExp(`^${new Date().getDate()}$`) })
+    .and(win.locator('.ring-1')) // today
+
+  test('right-click a calendar day deletes its note', async ({ win, otdo }) => {
+    win.on('dialog', d => d.accept())
+    await calendarDay(win).click({ button: 'right' })
+    await win.getByRole('button', { name: 'Move to Trash', exact: true }).filter({ hasText: 'Move to Trash' }).click()
+    await expect.poll(() => otdo.files().filter(f => f.endsWith(`${today}.md`)).map(f => f.split('/')[0])).toEqual(['.otdo-trash'])
+    await expect(rename(win)).toHaveCount(0)
+    await calendarDay(win).click({ button: 'right' }) // no note any more: no menu
+    await expect(rename(win)).toHaveCount(0)
+  })
+
+  test('move to folder: menu survives scrolling, the file moves', async ({ win, otdo }) => {
+    await openMenu(win, win.locator('aside').getByText('Loose', { exact: true }))
+    const target = win.getByRole('button', { name: 'Folder 12', exact: true })
+    await target.scrollIntoViewIfNeeded()
+    await win.waitForTimeout(200)
+    await target.click()
+    await expect.poll(() => otdo.files()).toContain('Folder 12/Loose.md')
+    expect(otdo.files()).not.toContain('Loose.md')
+  })
+
+  test('move to folder: search narrows the list, Enter moves', async ({ win, otdo }) => {
+    await openMenu(win, win.locator('aside').getByText('Loose', { exact: true }))
+    const search = win.getByLabel('Search folders')
+    await search.click() // leaving the rename field must not close the menu
+    await search.fill('nope')
+    await expect(win.getByText('No folder matches')).toBeVisible()
+    await search.fill('folder 1') // Folder 1, 10, 11, 12
+    await expect(win.getByRole('button', { name: /^Folder \d+$/ })).toHaveCount(4)
+    await search.press('ArrowDown')
+    await search.press('Enter')
+    await expect.poll(() => otdo.files()).toContain('Folder 10/Loose.md')
+    await expect(search).toHaveCount(0)
+  })
+
+  test('moving never overwrites a note with the same name', async ({ win, otdo }) => {
+    const messages = []
+    win.on('dialog', d => { messages.push(d.message()); d.accept() })
+    await openMenu(win, win.locator('aside').getByText('Plan', { exact: true }).last()) // the root one
+    await win.getByRole('button', { name: 'Work', exact: true }).click()
+    await expect.poll(() => messages.join()).toContain('already exists')
+    expect(otdo.read('Plan.md')).toBe('root plan\n')
+    expect(otdo.read('Work/Plan.md')).toBe('work plan\n')
+  })
+
+  test('palette → New Local Note saves in the chosen folder', async ({ win, otdo }) => {
+    await win.keyboard.press('Meta+Shift+p')
+    await win.keyboard.type('new local')
+    await win.waitForTimeout(200)
+    await win.keyboard.press('Enter')
+    const folder = win.getByLabel('Save in')
+    await expect(folder.locator('option:checked')).toHaveText('Root (no folder)')
+    await folder.selectOption({ label: 'Work' })
+    const name = win.getByPlaceholder('My note')
+    await name.fill('plan') // same file as Work/Plan.md
+    await expect(win.getByRole('alert')).toBeVisible()
+    await expect(win.getByRole('button', { name: 'Create', exact: true })).toBeDisabled()
+    await name.fill('From palette')
+    await name.press('Enter')
+    await expect.poll(() => otdo.files()).toContain('Work/From palette.md')
+  })
+})

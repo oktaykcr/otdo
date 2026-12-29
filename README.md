@@ -59,7 +59,7 @@ Six dark tones in **Settings → Appearance**; the logo, floating icon and quick
 - **Smart URL paste** — pasting a URL over selected text makes `[text](url)`; pasting it elsewhere makes a link labelled with the address
 - **Inline formatting** — Bold, italic, strikethrough, code, color, link; floating toolbar + shortcuts (`⌘B` / `⌘I` / `⌘K` …)
 - **Note mentions** — `@` to link other notes; edges appear in Graph
-- **#tags** — Free-form tags via NoteTagsBar; used in search and command palette
+- **#tags** — Free-form tags via NoteTagsBar; *Add tag* searches the tags of all notes (most used first) and creates a new one when nothing matches; used in search and command palette
 - **Pin & appearance** — Sidebar pin order; icon + color labels (Important / Warning / Info / Temp)
 - **Tabs & split** — Multiple tabs, split right/down, tab pin, context menu
 - **Source view** — Raw markdown panel (markdown notes only), in the toolbar's **⋯** menu with select / copy / remove lines (removing a whole note asks first) and Export
@@ -74,7 +74,7 @@ Six dark tones in **Settings → Appearance**; the logo, floating icon and quick
 - **Folder tree** — Local / Drive sections, drag-and-drop reorder, nested folders; deleting a folder moves its notes to Trash and removes the (now empty) folder from disk
 - **Notes folder scan** — Existing `.md` / `.canvas.json` files under the Notes Folder Path are picked up on every launch; **Sync from folder** in Settings → Local Storage does it on demand
 - **Trash** — Soft delete to `.otdo-trash`; restore, permanent delete, empty trash; retention 7–60 days
-- **Calendar notes** — Journal notes from the sidebar calendar (`calendar` folder), listed in the sidebar as *Daily notes*: the last 7 days on top, older ones under collapsed months; today's note offers to **move unfinished todos** from earlier day notes into it
+- **Calendar notes** — Journal notes from the sidebar calendar (`calendar` folder), listed in the sidebar as *Daily notes*: the last 7 days on top, older ones under collapsed months; right-click a day in the calendar to delete, rename or move its note; today's note offers to **move unfinished todos** from earlier day notes into it
 - **Graph** — `@mention` relationship map (zoom / pan / fit)
 - **Backlinks** — *Linked from* list under each note shows the notes that `@mention` it, with the line, click to open
 - **Version history** — The history icon in the toolbar lists earlier versions of a note (kept on save, at most every 10 minutes, last 50); preview and restore, the current text is kept as a version first
@@ -150,8 +150,8 @@ npm run build        # Production build (dist + electron-builder)
 npm run electron     # Electron against built dist
 npm run icons:mac    # Generate macOS icon
 
-npm test             # Self-checks + UI tests (what CI runs on every PR)
-npm run test:unit    # Self-checks only (scripts/check-*.mjs)
+npm test             # Self-checks + UI tests; run it locally, CI skips the UI tests
+npm run test:unit    # Self-checks only (scripts/check-*.mjs); CI runs these + vite build on PRs
 npm run test:ui      # vite build + Playwright UI tests against the real Electron app
 npx playwright test editor-blocks -g fold   # One file / one test (after a vite build)
 ```
@@ -340,7 +340,7 @@ otdo/
 │   └── telegramSend.js
 ├── scripts/                 # fix-electron-name, adhoc-sign, icons, check-*.mjs self-checks
 ├── tests/e2e/               # Playwright UI tests (fixtures.js + *.spec.js)
-├── .github/workflows/       # release.yml (mac + windows installers), test.yml (npm test on PRs)
+├── .github/workflows/       # release.yml (mac + windows installers), test.yml (self-checks + vite build on PRs)
 ├── docs/screenshots/        # README images
 ├── docs/gifs/               # README feature GIFs
 ├── src/

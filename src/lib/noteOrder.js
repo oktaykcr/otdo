@@ -86,6 +86,12 @@ export function foldersInParent(folders, parentId) {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 }
 
+/** Folders in tree order, children right after their parent. */
+export function flattenFolders(folders, parentId = null, depth = 0) {
+  return foldersInParent(folders, parentId)
+    .flatMap(folder => [{ folder, depth }, ...flattenFolders(folders, folder.id, depth + 1)])
+}
+
 export function nextFolderSortOrder(folders, parentId) {
   const siblings = foldersInParent(folders, parentId)
   if (siblings.length === 0) return 0

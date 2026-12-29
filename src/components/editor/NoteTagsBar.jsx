@@ -4,6 +4,7 @@ import { format } from 'date-fns'
 import { getTagStyle, normalizeTag } from '../../lib/noteTags'
 import { needsReminderWeekday, needsReminderDatetime, reminderWeekdayLabel } from '../../lib/reminderTypes'
 import NoteReminderModal from './NoteReminderModal'
+import useNoteStore from '../../store/noteStore'
 import { compileSearch, findRanges } from '../../lib/editorSearch'
 import useEditorSearchStore from '../../store/editorSearchStore'
 
@@ -119,6 +120,86 @@ function PinButton({ pinned, onClick }) {
   )
 }
 
+// Search box over the tags of all notes, most used first; the last row creates a new one.
+function TagPicker({ ownTags, onPick, onClose }) {
+  const notes = useNoteStore(s => s.notes)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const inputRef = useRef(null)
+  const activeRef = useRef(null)
+
+  const counts = new Map()
+  for (const n of notes) {
+    if (!n.deletedAt) for (const t of n.tags || []) counts.set(t, (counts.get(t) || 0) + 1)
+  }
+  const q = normalizeTag(query)
+  const rows = [...counts]
+    .filter(([t]) => !ownTags.includes(t) && t.includes(q))
+    .sort((a, b) => (b[0] === q) - (a[0] === q) || b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([tag, count]) => ({ tag, count }))
+  if (q && !counts.has(q)) rows.push({ tag: q, create: true })
+
+  useEffect(() => { inputRef.current?.focus() }, [])
+  useEffect(() => { activeRef.current?.scrollIntoView({ block: 'nearest' }) }, [active])
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i => Math.min(i + 1, rows.length - 1)) }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => Math.max(i - 1, 0)) }
+    if (e.key === 'Enter') { e.preventDefault(); if (rows[active]) onPick(rows[active].tag) }
+    if (e.key === 'Escape') { e.preventDefault(); onClose() }
+  }
+
+  return (
+    <div className="relative">
+      <input
+        ref={inputRef}
+        value={query}
+        onChange={e => { setQuery(e.target.value); setActive(0) }}
+        onBlur={onClose}
+        onKeyDown={onKeyDown}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="tag-options"
+        aria-label="Search or create a tag"
+        placeholder="tag name"
+        className="h-6 px-2 rounded-full text-xs bg-surface2 border border-border text-text
+                   placeholder:text-text-faint outline-none focus:border-accent w-40"
+      />
+      <div
+        id="tag-options"
+        role="listbox"
+        className="absolute left-0 top-full mt-1 z-30 w-56 max-h-56 overflow-y-auto p-1 rounded-xl
+                   bg-surface border border-border shadow-modal"
+        onMouseDown={e => e.preventDefault()} // keep the input focused, its blur closes the list
+      >
+        {rows.length === 0 && (
+          <p className="px-2 py-1.5 text-xs text-text-faint">
+            {ownTags.includes(q) ? 'Already on this note' : 'Type to create a tag'}
+          </p>
+        )}
+        {rows.map(({ tag, count, create }, i) => (
+          <button
+            key={tag}
+            ref={i === active ? activeRef : null}
+            type="button"
+            role="option"
+            aria-selected={i === active}
+            onMouseMove={() => setActive(i)}
+            onClick={() => onPick(tag)}
+            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-left ${i === active ? 'bg-accent/15' : ''}`}
+          >
+            {create && <Plus size={12} className="flex-none text-text-faint" />}
+            <span className="flex-1 truncate text-text">
+              {create && 'Create '}<span style={{ color: getTagStyle(tag).color }}>#{tag}</span>
+            </span>
+            {count && <span className="text-text-faint tabular-nums">{count}</span>}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function NoteTagsBar({
   tags = [],
   searchQuery = '',
@@ -132,23 +213,10 @@ export default function NoteTagsBar({
   onPinToggle,
 }) {
   const [adding, setAdding] = useState(false)
-  const [newTag, setNewTag] = useState('')
   const [reminderOpen, setReminderOpen] = useState(false)
-  const addInputRef = useRef(null)
-
-  useEffect(() => {
-    if (adding) addInputRef.current?.focus()
-  }, [adding])
 
   const searchOptions = useEditorSearchStore()
   const searchRe = compileSearch(searchQuery, searchOptions)
-
-  const commitAdd = () => {
-    const normalized = normalizeTag(newTag)
-    if (normalized) onAdd(normalized)
-    setNewTag('')
-    setAdding(false)
-  }
 
   const showReminder = !!onReminderChange
   const showPin = !!onPinToggle
@@ -169,18 +237,10 @@ export default function NoteTagsBar({
         ))}
 
         {adding ? (
-          <input
-            ref={addInputRef}
-            value={newTag}
-            onChange={e => setNewTag(e.target.value)}
-            onBlur={commitAdd}
-            onKeyDown={e => {
-              if (e.key === 'Enter') { e.preventDefault(); commitAdd() }
-              if (e.key === 'Escape') { e.preventDefault(); setAdding(false); setNewTag('') }
-            }}
-            placeholder="tag name"
-            className="h-6 px-2 rounded-full text-xs bg-surface2 border border-border text-text
-                       placeholder:text-text-faint outline-none focus:border-accent min-w-[5rem] max-w-[8rem]"
+          <TagPicker
+            ownTags={tags}
+            onPick={tag => { onAdd(tag); setAdding(false) }}
+            onClose={() => setAdding(false)}
           />
         ) : tags.length > 0 ? (
           <button
